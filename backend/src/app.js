@@ -218,7 +218,7 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
       if (!raw?.startsWith("Bearer "))
         throw new AppError(401, "Cần đăng nhập.");
 
-      const claims = verifyToken(raw.slice(7), secret);
+     const claims = verifyUserToken(raw.slice(7), secret);
       const state = await store.read();
       const user = state.users.find((item) => item.id === claims.sub);
 
