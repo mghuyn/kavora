@@ -18,6 +18,22 @@ import {
 } from "./tenancy.js";
 const id = () => randomUUID(),
   now = () => new Date().toISOString();
+
+// Mã kho là khóa chính toàn hệ thống, không chỉ trong từng gian hàng.
+// Khởi tạo trong store.transact (SQL có khóa KavoraBusiness) để không trùng
+// khi nhiều thiết bị thao tác đồng thời. UUID lịch sử được giữ nguyên.
+export function stockCodeAllocator(rows, prefix, width) {
+  const pattern = new RegExp(`^${prefix}([0-9]+)$`, "i");
+  let max = 0n;
+  for (const row of rows) {
+    const match = pattern.exec(String(row.id));
+    if (match) {
+      const value = BigInt(match[1]);
+      if (value > max) max = value;
+    }
+  }
+  return () => `${prefix}${String(++max).padStart(width, "0")}`;
+}
 export function text(value, label, max = 120) {
   if (typeof value !== "string" || !value.trim() || value.trim().length > max)
     throw new AppError(422, `${label} phải có từ 1 đến ${max} ký tự.`);
@@ -115,7 +131,7 @@ function items(s, input) {
     };
   });
 }
-function consume(s, o, item, user) {
+function consume(s, o, item, user, nextMovementCode) {
   const recipe = s.recipes.filter((r) => r.productId === item.productId);
   for (const r of recipe) {
     const g = find(s.ingredients, r.ingredientId, "Nguyên liệu");
@@ -124,7 +140,7 @@ function consume(s, o, item, user) {
       throw new AppError(409, `Không đủ ${g.name} để chuẩn bị món.`);
     g.stock = Math.round((g.stock - qty) * 1000) / 1000;
     s.movements.push({
-      id: id(),
+      id: nextMovementCode(),
       ingredientId: g.id,
       delta: -qty,
       reason: `Pha chế ${o.id} / ${item.name}`,
@@ -270,6 +286,12 @@ export async function execute(store, user, command, body, key) {
         "Đơn đang chờ thanh toán QR. Hủy phiên QR trước khi sửa hoặc thu tiền mặt.",
       );
     }
+    // Mỗi bộ cấp mã dùng toàn bộ dữ liệu, kể cả gian hàng khác.
+    // Chỉ quét danh sách khi nghiệp vụ thực sự cần loại mã đó.
+    let movementCodes, documentCodes, lineCodes;
+    const nextMovementCode = () => (movementCodes ??= stockCodeAllocator(globalState.movements, "BDK", 3))();
+    const nextDocumentCode = () => (documentCodes ??= stockCodeAllocator(globalState.stockDocs, "PK", 6))();
+    const nextLineCode = () => (lineCodes ??= stockCodeAllocator(globalState.stockDocs.flatMap(d => d.items), "CTPK", 3))();
     let result;
     switch (command) {
       case "order.create": {
@@ -369,7 +391,7 @@ export async function execute(store, user, command, body, key) {
             409,
             "Không thể chuyển trạng thái này. Chỉ hủy món chưa pha chế.",
           );
-        if (next === "preparing") consume(s, o, i, user);
+        if (next === "preparing") consume(s, o, i, user, nextMovementCode);
         if (next === "cancelled") text(body.reason, "Lý do hủy", 200);
         i.status = next;
         o.version++;
@@ -551,7 +573,7 @@ export async function execute(store, user, command, body, key) {
         g.stock = Math.round((g.stock + delta) * 1000) / 1000;
         verifyReservation(s);
         s.movements.push({
-          id: id(),
+          id: nextMovementCode(),
           ingredientId: g.id,
           delta,
           reason,
@@ -577,7 +599,7 @@ export async function execute(store, user, command, body, key) {
         if (s.stockDocs.some((d) => d.reference === reference))
           throw new AppError(409, "Số chứng từ đã tồn tại.");
         const seen = new Set(),
-          docId = id(),
+          docId = nextDocumentCode(),
           rows = [];
         for (const line of body.lines) {
           const ingredient = find(
@@ -600,6 +622,14 @@ export async function execute(store, user, command, body, key) {
           if (Math.round(quantity * 1000) / 1000 !== quantity)
             throw new AppError(422, "Số lượng tối đa 3 chữ số thập phân.");
           const previousQty = ingredient.stock;
+          // Phiếu kiểm kê mới gửi tồn lúc bắt đầu đếm. Không ghi đè
+          // thay đổi do order/nhập xuất phát sinh trong lúc kiểm kê.
+          if (kind === "count" && line.expectedStock !== undefined) {
+            const expected = number(line.expectedStock, "Tồn lúc kiểm kê", 0, 100000000);
+            if (Math.round(expected * 1000) !== Math.round(previousQty * 1000)) {
+              throw new AppError(409, `Tồn kho ${ingredient.name} đã thay đổi. Hãy tải lại và kiểm đếm lại.`);
+            }
+          }
           const changeQty =
             kind === "count"
               ? Math.round((quantity - previousQty) * 1000) / 1000
@@ -612,7 +642,7 @@ export async function execute(store, user, command, body, key) {
           ingredient.stock = newQty;
           verifyReservation(s);
           rows.push({
-            id: id(),
+            id: nextLineCode(),
             ingredientId: ingredient.id,
             previousQty,
             changeQty,
@@ -620,7 +650,7 @@ export async function execute(store, user, command, body, key) {
           });
           if (changeQty !== 0)
             s.movements.push({
-              id: id(),
+              id: nextMovementCode(),
               ingredientId: ingredient.id,
               delta: changeQty,
               reason: `${reference}: ${reason}`,

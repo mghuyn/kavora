@@ -8,6 +8,7 @@ import 'design_widgets.dart';
 import 'ingredient_editor.dart';
 import 'management_legacy.dart' as old;
 import 'state.dart';
+import 'stock_document_page.dart';
 import 'ui.dart';
 
 double _num(dynamic value) => (value as num?)?.toDouble() ?? 0;
@@ -367,6 +368,29 @@ class _StockPageState extends State<StockPage> {
     );
   }
 
+  Widget compactStockCard(Json g) {
+    final stock = _num(g['stock']);
+    final low = stock <= _num(g['threshold']);
+    final color = stock <= 0 ? Colors.red.shade700 : low ? gold : blue;
+    return Panel(
+      padding: const EdgeInsets.all(10),
+      child: InkWell(
+        onTap: () => showIngredientDetail(g),
+        child: Row(children: [
+          SizedBox(width: 62, child: AppImage(state: s, path: g['imageUrl']?.toString() ?? '', height: 62, icon: Icons.inventory_2_outlined)),
+          const SizedBox(width: 10),
+          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+            Text(g['name']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
+            const SizedBox(height: 5),
+            Text('Tồn: ${g['stock']} ${g['unit']}', style: TextStyle(color: color, fontWeight: FontWeight.w800)),
+            Text(stock <= 0 ? 'Hết hàng' : low ? 'Cần nhập thêm' : 'Ổn định', style: TextStyle(color: color, fontSize: 12)),
+          ])),
+          IconButton(tooltip: 'Sửa mặt hàng', onPressed: s.busy ? null : () => edit(g), icon: const Icon(Icons.edit_outlined)),
+        ]),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final all = s.rows('ingredients');
@@ -376,8 +400,8 @@ class _StockPageState extends State<StockPage> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeading(
-          'Kho nguyên liệu',
-          'Nắm rõ lượng tồn. Chủ động cho mỗi ca bán.',
+          'Kho & kiểm kê',
+          'Theo dõi tồn kho, nhập xuất và kiểm đếm thực tế.',
           action: IconButton.filled(tooltip: 'Thêm nguyên liệu', onPressed: s.busy ? null : () => edit(), icon: const Icon(Icons.add_rounded)),
         ),
         SoftTabs(
@@ -385,7 +409,18 @@ class _StockPageState extends State<StockPage> {
           selected: documents ? 'documents' : 'ingredients',
           onChanged: (v) => setState(() => documents = v == 'documents'),
         ),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        if (!documents) ...[
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton.icon(
+              onPressed: s.busy ? null : () => openStockDocument(context, s, initialKind: 'count'),
+              icon: const Icon(Icons.fact_check_outlined),
+              label: const Text('Kiểm kê kho nhiều mặt hàng'),
+            ),
+          ),
+          const SizedBox(height: 12),
+        ],
         Expanded(
           child: documents
               ? old.StockPage(state: s)
@@ -409,6 +444,14 @@ class _StockPageState extends State<StockPage> {
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, box) {
+                          if (box.maxWidth < 600) {
+                            if (ingredients.isEmpty) return const EmptyContent('Không có mặt hàng phù hợp', 'Thử bộ lọc khác hoặc thêm mặt hàng.', icon: Icons.inventory_2_outlined);
+                            return ListView.separated(
+                              itemCount: ingredients.length,
+                              separatorBuilder: (_, _) => const SizedBox(height: 10),
+                              itemBuilder: (_, i) => compactStockCard(ingredients[i]),
+                            );
+                          }
                           final columns = box.maxWidth < 340
                               ? 1
                               : box.maxWidth < 700

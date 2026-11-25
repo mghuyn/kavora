@@ -641,8 +641,18 @@ class _PosPageState extends State<PosPage> {
                             onPressed: s.busy
                                 ? null
                                 : () async {
-                                    final note = await askText(context, 'Ghi chú món (nhập "Không" để bỏ)');
-                                    if (note != null && mounted) setState(() => item['note'] = note == 'Không' ? '' : note);
+                             final note = await askText(
+  context,
+  'Ghi chú món',
+  initialValue: item['note']?.toString() ?? '',
+  allowEmpty: true,
+);
+
+if (note != null && mounted) {
+  setState(() {
+    item['note'] = note;
+  });
+}
                                   },
                             icon: const Icon(Icons.edit_note_rounded, size: 18),
                             label: const Text('Ghi chú', style: TextStyle(fontSize: 11)),

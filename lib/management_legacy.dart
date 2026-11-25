@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'api.dart';
 import 'detail_sheet.dart';
 import 'state.dart';
+import 'stock_document_page.dart';
 import 'ui.dart';
 
 // Một biểu mẫu dùng chung cho tài khoản, danh mục, bàn và phiếu kho.
@@ -286,35 +287,7 @@ class StockPage extends StatelessWidget {
   }
 
   Future<void> createDocument(BuildContext context) async {
-    final ingredients = state.rows('ingredients');
-    if (ingredients.isEmpty) {
-      showError(context, 'Thêm nguyên liệu trước khi lập phiếu.');
-      return;
-    }
-    final data = await editForm(
-      context,
-      'Lập phiếu kho',
-      [
-        const Field('kind', 'Loại phiếu', options: {'receipt': 'Nhập kho', 'issue': 'Xuất kho', 'count': 'Kiểm kê'}),
-        Field('ingredientId', 'Nguyên liệu', options: {for (final item in ingredients) item['id']: '${item['name']} (${item['unit']})'}),
-        const Field('reference', 'Số chứng từ'),
-        const Field('quantity', 'Số lượng', type: 'number'),
-        const Field('note', 'Lý do'),
-      ],
-      {'reference': 'PK${DateTime.now().millisecondsSinceEpoch}'},
-    );
-    if (data == null || !context.mounted) return;
-    await guarded(
-      context,
-      () => state.mutate('stock.document', {
-        'kind': data['kind'],
-        'reference': data['reference'],
-        'note': data['note'],
-        'lines': [
-          {'ingredientId': data['ingredientId'], 'quantity': data['quantity']},
-        ],
-      }),
-    );
+    await openStockDocument(context, state);
   }
 
   @override

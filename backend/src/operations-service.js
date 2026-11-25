@@ -1,6 +1,6 @@
 import { randomUUID, createHash } from "node:crypto";
 import { AppError, permissions, publicUser } from "./security.js";
-import { execute, number, text, report } from "./domain.js";
+import { execute, number, text, report, stockCodeAllocator } from "./domain.js";
 import { shopState } from "./tenancy.js";
 import { checkReservation } from "./availability.js";
 import { syncMemberCustomers } from "./loyalty-service.js";
@@ -116,7 +116,7 @@ function movement(state, ingredient, delta, transfer, user) {
   number(stock, "Tồn kho", 0, 1000000000);
   ingredient.stock = stock;
   state.movements.push({
-    id: id(),
+    id: stockCodeAllocator(state.movements, "BDK", 3)(),
     shopId: ingredient.shopId,
     ingredientId: ingredient.id,
     delta,

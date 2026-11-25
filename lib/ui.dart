@@ -188,26 +188,111 @@ Future<bool> confirm(BuildContext context, String title, String detail) async =>
     ) ??
     false;
 
-Future<String?> askText(BuildContext context, String title) async {
-  final controller = TextEditingController();
-  final result = await showDialog<String>(
-    context: context,
-    builder: (dialog) => AlertDialog(
-      title: Text(title),
-      content: TextField(controller: controller, autofocus: true, maxLength: 200),
-      actions: [
-        TextButton(onPressed: () => Navigator.pop(dialog), child: const Text('Hủy')),
-        FilledButton(
-          onPressed: () {
-            if (controller.text.trim().isNotEmpty) {
-              Navigator.pop(dialog, controller.text.trim());
-            }
-          },
-          child: const Text('Xác nhận'),
-        ),
-      ],
+// Dùng trang riêng để Flutter quản lý vòng đời ô nhập liệu.
+// Giữ tương thích với các lời gọi askText cũ (ghi chú, Wi-Fi, lý do hủy).
+Future<String?> askText(
+  BuildContext context,
+  String title, {
+  String initialValue = '',
+  bool allowEmpty = false,
+}) {
+  return Navigator.of(context, rootNavigator: true).push<String>(
+    MaterialPageRoute<String>(
+      builder: (_) => _TextInputPage(
+        title: title,
+        initialValue: initialValue,
+        allowEmpty: allowEmpty,
+      ),
     ),
   );
-  controller.dispose();
-  return result;
+}
+
+class _TextInputPage extends StatefulWidget {
+  const _TextInputPage({
+    required this.title,
+    required this.initialValue,
+    required this.allowEmpty,
+  });
+
+  final String title;
+  final String initialValue;
+  final bool allowEmpty;
+
+  @override
+  State<_TextInputPage> createState() => _TextInputPageState();
+}
+
+class _TextInputPageState extends State<_TextInputPage> {
+  late String value;
+
+  @override
+  void initState() {
+    super.initState();
+    value = widget.initialValue;
+  }
+
+  void submit() {
+    final result = value.trim();
+    if (!widget.allowEmpty && result.isEmpty) return;
+    Navigator.of(context).pop(result);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      appBar: AppBar(
+        title: Text(widget.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+      ),
+      body: SafeArea(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: ListView(
+                  keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    TextFormField(
+                      initialValue: widget.initialValue,
+                      autofocus: true,
+                      minLines: 3,
+                      maxLines: 5,
+                      maxLength: 200,
+                      onChanged: (text) => setState(() => value = text),
+                      decoration: const InputDecoration(
+                        labelText: 'Nội dung',
+                        hintText: 'Nhập nội dung tại đây...',
+                        border: OutlineInputBorder(),
+                        alignLabelWithHint: true,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      child: const Text('Hủy'),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: FilledButton(
+                      onPressed: widget.allowEmpty || value.trim().isNotEmpty ? submit : null,
+                      child: const Text('Xác nhận'),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
