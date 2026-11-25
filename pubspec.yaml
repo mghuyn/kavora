@@ -1,0 +1,33 @@
+name: kavora
+description: KAVORA - Mọi thao tác trong 1 nhịp
+publish_to: none
+version: 1.4.0+5
+
+environment:
+  sdk: ^3.13.1
+
+dependencies:
+  flutter:
+    sdk: flutter
+  firebase_core: ^4.15.0
+  firebase_messaging: ^16.7.0
+
+  cupertino_icons: ^1.0.8
+  http: ^1.4.0
+  intl: ^0.20.2
+  uuid: ^4.5.1
+  image_picker: ^1.1.2
+  pdf: ^3.13.1
+  printing: ^5.15.1
+  shared_preferences: ^2.5.3
+  qr: ^3.0.2
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  assets:
+    - assets/menu/
