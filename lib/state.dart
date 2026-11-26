@@ -49,7 +49,7 @@ class AppState extends ChangeNotifier {
       }
       if (token != null && id != null && code != null && name != null) {
         api.shopToken = token;
-        api.selectedShop = {'id': id, 'code': code, 'name': name, 'type': type ?? 'other'};
+        api.selectedShop = {'id': id, 'code': code, 'name': name, 'type': type ?? 'other', 'logoUrl': prefs.getString('kavora_shop_logo') ?? '', 'bannerUrl': prefs.getString('kavora_shop_banner') ?? '', 'description': prefs.getString('kavora_shop_description') ?? '', 'brandColor': prefs.getString('kavora_shop_color') ?? '#28634F'};
       }
     } catch (_) {
       // Widget test hoặc thiết bị chưa sẵn sàng vẫn mở được màn đăng nhập.
@@ -69,6 +69,10 @@ class AppState extends ChangeNotifier {
     await prefs.setString('kavora_shop_code', shop['code'].toString());
     await prefs.setString('kavora_shop_name', shop['name'].toString());
     await prefs.setString('kavora_shop_type', shop['type'].toString());
+    await prefs.setString('kavora_shop_logo', shop['logoUrl']?.toString() ?? '');
+    await prefs.setString('kavora_shop_banner', shop['bannerUrl']?.toString() ?? '');
+    await prefs.setString('kavora_shop_description', shop['description']?.toString() ?? '');
+    await prefs.setString('kavora_shop_color', shop['brandColor']?.toString() ?? '#28634F');
   }
 
   Future<void> selectShop(String code, String password) async {
@@ -126,6 +130,9 @@ class AppState extends ChangeNotifier {
     await prefs.remove('kavora_shop_code');
     await prefs.remove('kavora_shop_name');
     await prefs.remove('kavora_shop_type');
+    for (final key in ['logo', 'banner', 'description', 'color']) {
+      await prefs.remove('kavora_shop_$key');
+    }
     if (!_disposed) notifyListeners();
   }
 
@@ -154,12 +161,16 @@ class AppState extends ChangeNotifier {
     }
   }
 
-  Future<void> updateShop(String name, String type, String password, [String? newPassword]) async {
+  Future<void> updateShop(String name, String type, Json profile) => _saveShop(() => api.updateShop(name, type, profile));
+
+  Future<void> changeShopPassword(String currentPassword, String newPassword) => _saveShop(() => api.changeShopPassword(currentPassword, newPassword));
+
+  Future<void> _saveShop(Future<Json> Function() action) async {
     if (busy) throw const ApiException('Đang xử lý thao tác trước.');
     busy = true;
     notifyListeners();
     try {
-      await api.updateShop(name, type, password, newPassword);
+      await action();
       await _rememberShop();
       data = await api.bootstrap();
       updatedAt = DateTime.now();
@@ -172,6 +183,7 @@ class AppState extends ChangeNotifier {
   Future<void> _enter() async {
     _session++;
     data = await _bootstrapWithRetry();
+    await _syncShopProfile();
     error = null;
     online = true;
     _failedRefreshes = 0;
@@ -182,6 +194,17 @@ class AppState extends ChangeNotifier {
     _poll?.cancel();
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => refresh());
     notifyListeners();
+  }
+
+  Future<void> _syncShopProfile() async {
+    final shop = data?['shop'];
+    final previous = api.selectedShop;
+    if (shop is! Map || previous == null || previous['id'] != shop['id']) return;
+    final changed = ['name', 'type', 'logoUrl', 'bannerUrl', 'description', 'brandColor'].any((key) => previous[key] != shop[key]);
+    api.selectedShop = Map<String, dynamic>.from(shop);
+    if (changed) {
+      try { await _rememberShop(); } catch (_) { /* Cache is optional. */ }
+    }
   }
 
   Future<Json> _bootstrapWithRetry() async {
@@ -226,6 +249,7 @@ class AppState extends ChangeNotifier {
       final next = await _bootstrapWithRetry();
       if (session != _session || _disposed) return;
       data = next;
+      await _syncShopProfile();
       online = true;
       _failedRefreshes = 0;
       updatedAt = DateTime.now();

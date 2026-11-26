@@ -1,4 +1,4 @@
-import { randomUUID } from "node:crypto";
+import { randomUUID, createHash } from "node:crypto";
 import { AppError, checkPassword, hashPassword } from "./security.js";
 import { text } from "./domain.js";
 import { shopCollections } from "./tenancy.js";
@@ -48,7 +48,23 @@ export const publicShop = (shop) => ({
   active: shop.active,
   ownerId: shop.ownerId,
   createdAt: shop.createdAt,
+  logoUrl: shop.logoUrl ?? "",
+  bannerUrl: shop.bannerUrl ?? "",
+  description: shop.description ?? "",
+  brandColor: shop.brandColor ?? "#28634F",
 });
+
+export const shopImagePrefix = (shopId) => `shop-${createHash("sha256").update(String(shopId)).digest("hex").slice(0, 24)}-`;
+
+function imagePath(value, shopId) {
+  if (typeof value !== "string" || value.length > 500) throw new AppError(422, "Đường dẫn ảnh không hợp lệ.");
+  if (value === "") return value;
+  const prefix = `/media/${shopImagePrefix(shopId)}`;
+  if (!value.startsWith(prefix) || !/^[a-f0-9-]{36}\.(jpg|png|webp)$/.test(value.slice(prefix.length))) {
+    throw new AppError(422, "Chỉ dùng ảnh được tải lên bởi gian hàng này.");
+  }
+  return value;
+}
 
 function touch(state, shopId) {
   state.revision++;
@@ -141,14 +157,15 @@ export async function loginShop(store, data) {
 }
 
 export async function updateShop(store, user, data) {
-  const currentPassword = text(
-    data?.currentPassword,
-    "Mật khẩu gian hàng",
-    128,
-  );
-  const name = text(data?.name, "Tên gian hàng");
-  const type = validShopType(data?.type);
   const nextPassword = data?.newPassword;
+  // Password-only requests must not overwrite any profile fields.
+  const passwordOnly = nextPassword !== undefined && data?.name === undefined && data?.type === undefined;
+  if (passwordOnly && ["logoUrl", "bannerUrl", "description", "brandColor"].some(key => data[key] !== undefined)) {
+    throw new AppError(422, "Hãy lưu hồ sơ và đổi mật khẩu riêng.");
+  }
+  const currentPassword = data?.currentPassword;
+  const name = passwordOnly ? undefined : text(data?.name, "Tên gian hàng");
+  const type = passwordOnly ? undefined : validShopType(data?.type);
   if (
     nextPassword !== undefined &&
     (typeof nextPassword !== "string" ||
@@ -165,12 +182,28 @@ export async function updateShop(store, user, data) {
     if (shop.ownerId !== current.id) {
       throw new AppError(403, "Chỉ chủ gian hàng được đổi thông tin này.");
     }
-    if (!checkPassword(currentPassword, shop.passwordHash)) {
-      throw new AppError(403, "Sai mật khẩu gian hàng.");
+    // Profile edits rely on the authenticated owner session. Password changes
+    // still require the old secret, including legacy combined requests.
+    if (nextPassword !== undefined || currentPassword !== undefined) {
+      if (typeof currentPassword !== "string" || !currentPassword || currentPassword.length > 128 || !checkPassword(currentPassword, shop.passwordHash)) {
+        throw new AppError(403, "Sai hoặc thiếu mật khẩu gian hàng hiện tại.");
+      }
     }
 
-    shop.name = name;
-    shop.type = type;
+    if (!passwordOnly) {
+      shop.name = name;
+      shop.type = type;
+    }
+    if (data.logoUrl !== undefined) shop.logoUrl = imagePath(data.logoUrl, shop.id);
+    if (data.bannerUrl !== undefined) shop.bannerUrl = imagePath(data.bannerUrl, shop.id);
+    if (data.description !== undefined) {
+      if (typeof data.description !== "string" || data.description.trim().length > 500) throw new AppError(422, "Mô tả tối đa 500 ký tự.");
+      shop.description = data.description.trim();
+    }
+    if (data.brandColor !== undefined) {
+      if (typeof data.brandColor !== "string" || !/^#[0-9A-Fa-f]{6}$/.test(data.brandColor)) throw new AppError(422, "Màu chủ đạo phải có dạng #RRGGBB.");
+      shop.brandColor = data.brandColor.toUpperCase();
+    }
     if (nextPassword) {
       shop.passwordHash = hashPassword(nextPassword);
       shop.tokenVersion = (shop.tokenVersion ?? 0) + 1;

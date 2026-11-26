@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:image_picker/image_picker.dart';
+import 'shop_brand.dart';
 
 import 'state.dart';
 import 'ui.dart';
@@ -140,7 +142,7 @@ class _ShopSetupPageState extends State<ShopSetupPage> {
                         ),
                         const SizedBox(height: 14),
                         const Text(
-                          'Mật khẩu gian hàng dùng khi thay đổi thông tin gian hàng. Nhân viên đăng nhập bằng tài khoản riêng.',
+                          'Mật khẩu gian hàng dùng để kết nối gian hàng. Nhân viên đăng nhập bằng tài khoản riêng.',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: muted, fontSize: 12),
                         ),
@@ -165,97 +167,213 @@ class ShopSettingsPage extends StatefulWidget {
 class _ShopSettingsPageState extends State<ShopSettingsPage> {
   final form = GlobalKey<FormState>();
   late final name = TextEditingController(text: widget.state.data?['shop']?['name'] ?? '');
-  final currentPassword = TextEditingController();
-  final newPassword = TextEditingController();
+  late final description = TextEditingController(text: widget.state.data?['shop']?['description'] ?? '');
+  final picker = ImagePicker();
   late String type = widget.state.data?['shop']?['type'] ?? 'cafe';
-  bool busy = false;
+  late String color = validBrandHex(widget.state.data?['shop']?['brandColor']);
+  late String logo = widget.state.data?['shop']?['logoUrl']?.toString() ?? '';
+  late String banner = widget.state.data?['shop']?['bannerUrl']?.toString() ?? '';
+  bool busy = false, uploading = false;
+  bool get editor => widget.state.data?['shop']?['ownerId'] == widget.state.user['id'];
+  bool get locked => !editor || busy || uploading;
 
   @override
   void dispose() {
-    name.dispose();
-    currentPassword.dispose();
-    newPassword.dispose();
+    name.dispose(); description.dispose();
     super.dispose();
   }
 
+  Future<void> pick(bool isLogo) async {
+    if (locked) return;
+    setState(() => uploading = true);
+    try {
+      final file = await picker.pickImage(source: ImageSource.gallery, imageQuality: 88, maxWidth: isLogo ? 800 : 1600);
+      if (file == null || !mounted) return;
+      final n = file.name.toLowerCase();
+      final mime = file.mimeType ?? (n.endsWith('.png') ? 'image/png' : n.endsWith('.webp') ? 'image/webp' : 'image/jpeg');
+      final path = await widget.state.api.uploadImage(await file.readAsBytes(), file.name, mime, scope: 'shop');
+      if (mounted) setState(() { if (isLogo) { logo = path; } else { banner = path; } });
+    } catch (e) { if (mounted) showError(context, e); }
+    finally { if (mounted) setState(() => uploading = false); }
+  }
+
   Future<void> save() async {
-    if (!form.currentState!.validate()) return;
+    if (locked || !form.currentState!.validate()) return;
+    FocusManager.instance.primaryFocus?.unfocus();
     setState(() => busy = true);
     try {
-      await widget.state.updateShop(name.text.trim(), type, currentPassword.text, newPassword.text.isEmpty ? null : newPassword.text);
-      currentPassword.clear();
-      newPassword.clear();
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã cập nhật gian hàng.')));
-      }
-    } catch (e) {
-      if (mounted) {
-        showError(context, e);
-      }
-    } finally {
-      if (mounted) setState(() => busy = false);
-    }
+      await widget.state.updateShop(name.text.trim(), type, {
+        'logoUrl': logo, 'bannerUrl': banner, 'description': description.text.trim(), 'brandColor': color,
+      });
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã cập nhật hồ sơ gian hàng.')));
+    } catch (e) { if (mounted) showError(context, e); }
+    finally { if (mounted) setState(() => busy = false); }
   }
 
   @override
   Widget build(BuildContext context) {
-    final shop = widget.state.data?['shop'];
-    final owner = shop?['ownerId'] == widget.state.user['id'];
-    final editor = owner;
+    final preview = brandPrimary(color);
     return ListView(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.only(bottom: 16),
       children: [
-        const PageTitle('Gian hàng'),
-        Center(
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 720),
-            child: Panel(
-              child: Form(
-                key: form,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const Icon(Icons.storefront_rounded, size: 52, color: blue),
-                    const SizedBox(height: 16),
-                    TextFormField(
-                      controller: name,
-                      enabled: editor && !busy,
-                      maxLength: 120,
-                      decoration: const InputDecoration(labelText: 'Tên gian hàng'),
-                      validator: (v) => v == null || v.trim().isEmpty ? 'Nhập tên gian hàng' : null,
-                    ),
-                    const SizedBox(height: 12),
-                    DropdownButtonFormField<String>(
-                      initialValue: type,
-                      decoration: const InputDecoration(labelText: 'Loại gian hàng'),
-                      items: shopTypes.entries.map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value))).toList(),
-                      onChanged: !editor || busy ? null : (value) => setState(() => type = value ?? type),
-                    ),
-                    if (editor) ...[
-                      const SizedBox(height: 20),
-                      TextFormField(
-                        controller: currentPassword,
-                        obscureText: true,
-                        decoration: const InputDecoration(labelText: 'Mật khẩu gian hàng hiện tại'),
-                        validator: (v) => v == null || v.isEmpty ? 'Nhập mật khẩu hiện tại' : null,
+        const PageTitle('Hồ sơ gian hàng'),
+        Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 720), child: Panel(
+          padding: const EdgeInsets.all(16),
+          child: Form(key: form, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            ShopBanner(state: widget.state, path: banner, name: name.text, color: preview),
+            const SizedBox(height: 10),
+            if (editor) Wrap(spacing: 6, runSpacing: 4, children: [
+              OutlinedButton.icon(onPressed: locked ? null : () => pick(false), icon: const Icon(Icons.photo_library_outlined), label: const Text('Đổi ảnh bìa')),
+              if (banner.isNotEmpty) TextButton(onPressed: locked ? null : () => setState(() => banner = ''), child: const Text('Bỏ ảnh bìa')),
+            ]),
+            const SizedBox(height: 14),
+            Row(children: [
+              ShopLogo(state: widget.state, path: logo, name: name.text, size: 66, color: preview),
+              const SizedBox(width: 12),
+              Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                const Text('Logo gian hàng', style: TextStyle(fontWeight: FontWeight.w700)),
+                if (editor) Wrap(spacing: 4, children: [
+                  TextButton(onPressed: locked ? null : () => pick(true), child: const Text('Chọn ảnh')),
+                  if (logo.isNotEmpty) TextButton(onPressed: locked ? null : () => setState(() => logo = ''), child: const Text('Bỏ logo')),
+                ]),
+              ])),
+            ]),
+            if (uploading) const LinearProgressIndicator(minHeight: 2),
+            const SizedBox(height: 18),
+            TextFormField(controller: name, enabled: !locked, onChanged: (_) => setState(() {}), maxLength: 120, decoration: const InputDecoration(labelText: 'Tên gian hàng'), validator: (v) => v == null || v.trim().isEmpty ? 'Nhập tên gian hàng' : null),
+            const SizedBox(height: 10),
+            DropdownButtonFormField<String>(initialValue: type, isExpanded: true, decoration: const InputDecoration(labelText: 'Loại gian hàng'), items: shopTypes.entries.map((e) => DropdownMenuItem(value: e.key, child: Text(e.value))).toList(), onChanged: locked ? null : (v) => setState(() => type = v ?? type)),
+            const SizedBox(height: 14),
+            TextFormField(controller: description, enabled: !locked, maxLength: 500, minLines: 2, maxLines: 4, decoration: const InputDecoration(labelText: 'Mô tả (tùy chọn)')),
+            const SizedBox(height: 10),
+            const Text('Màu chủ đạo', style: TextStyle(fontWeight: FontWeight.w800, fontSize: 16)),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 10,
+              runSpacing: 10,
+              children: shopPalettes.entries.map((entry) {
+                final selected = color == entry.key;
+                return Tooltip(
+                  message: entry.value,
+                  child: Semantics(
+                    label: entry.value,
+                    selected: selected,
+                    button: true,
+                    child: InkWell(
+                      onTap: locked ? null : () => setState(() => color = entry.key),
+                      borderRadius: BorderRadius.circular(22),
+                      child: Container(
+                        width: 44,
+                        height: 44,
+                        decoration: BoxDecoration(
+                          color: brandPrimary(entry.key),
+                          shape: BoxShape.circle,
+                          border: Border.all(color: selected ? Colors.black87 : Colors.transparent, width: 2),
+                        ),
+                        child: selected ? const Icon(Icons.check, color: Colors.white) : null,
                       ),
-                      const SizedBox(height: 12),
-                      TextFormField(
-                        controller: newPassword,
-                        obscureText: true,
-                        decoration: const InputDecoration(labelText: 'Mật khẩu mới (để trống nếu không đổi)'),
-                        validator: (v) => v != null && v.isNotEmpty && v.length < 10 ? 'Mật khẩu mới cần ít nhất 10 ký tự' : null,
-                      ),
-                      const SizedBox(height: 24),
-                      FilledButton(onPressed: busy ? null : save, child: Text(busy ? 'Đang lưu…' : 'Lưu thay đổi')),
-                    ],
-                  ],
-                ),
-              ),
+                    ),
+                  ),
+                );
+              }).toList(),
             ),
-          ),
-        ),
+            const SizedBox(height: 12),
+            Container(padding: const EdgeInsets.all(12), decoration: BoxDecoration(color: brandBackground(color), borderRadius: BorderRadius.circular(14)), child: Row(children: [
+              Expanded(child: Text('Xem trước màu nền', style: TextStyle(color: preview, fontWeight: FontWeight.w700))),
+              Container(padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9), decoration: BoxDecoration(color: preview, borderRadius: BorderRadius.circular(10)), child: const Text('Nút bấm', style: TextStyle(color: Colors.white))),
+            ])),
+            if (editor) ...[
+              const Divider(height: 32),
+              FilledButton.icon(onPressed: locked ? null : save, icon: const Icon(Icons.check), label: Text(busy ? 'Đang lưu…' : 'Lưu thay đổi')),
+              const SizedBox(height: 10),
+              OutlinedButton.icon(
+                onPressed: locked ? null : () async {
+                  FocusManager.instance.primaryFocus?.unfocus();
+                  await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ShopPasswordPage(state: widget.state)));
+                },
+                icon: const Icon(Icons.lock_outline),
+                label: const Text('Đổi mật khẩu gian hàng'),
+              ),
+            ],
+          ])),
+        ))),
       ],
     );
   }
+}
+
+class ShopPasswordPage extends StatefulWidget {
+  final AppState state;
+  const ShopPasswordPage({super.key, required this.state});
+
+  @override
+  State<ShopPasswordPage> createState() => _ShopPasswordPageState();
+}
+
+class _ShopPasswordPageState extends State<ShopPasswordPage> {
+  final form = GlobalKey<FormState>();
+  final current = TextEditingController();
+  final next = TextEditingController();
+  final confirmation = TextEditingController();
+  bool busy = false;
+  bool hiddenCurrent = true, hiddenNext = true, hiddenConfirmation = true;
+  String? error;
+
+  @override
+  void dispose() {
+    current.dispose();
+    next.dispose();
+    confirmation.dispose();
+    super.dispose();
+  }
+
+  Future<void> save() async {
+    if (busy || !form.currentState!.validate()) return;
+    FocusManager.instance.primaryFocus?.unfocus();
+    setState(() { busy = true; error = null; });
+    try {
+      await widget.state.changeShopPassword(current.text, next.text);
+      if (!mounted) return;
+      setState(() => busy = false);
+      ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã đổi mật khẩu gian hàng.')));
+      Navigator.of(context).pop();
+    } catch (e) {
+      if (mounted) setState(() { busy = false; error = e.toString(); });
+    }
+  }
+
+  Widget passwordField(TextEditingController controller, String label, bool hidden, VoidCallback toggle, String? Function(String?) validator) => TextFormField(
+    controller: controller,
+    enabled: !busy,
+    obscureText: hidden,
+    autocorrect: false,
+    enableSuggestions: false,
+    decoration: InputDecoration(labelText: label, suffixIcon: IconButton(onPressed: busy ? null : toggle, icon: Icon(hidden ? Icons.visibility_outlined : Icons.visibility_off_outlined))),
+    validator: validator,
+  );
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+    canPop: !busy,
+    child: Scaffold(
+      appBar: AppBar(title: const Text('Đổi mật khẩu gian hàng'), automaticallyImplyLeading: !busy),
+      body: SafeArea(
+        child: ListView(padding: const EdgeInsets.all(16), children: [
+          Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 540), child: Panel(
+            padding: const EdgeInsets.all(16),
+            child: Form(key: form, child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              passwordField(current, 'Mật khẩu hiện tại', hiddenCurrent, () => setState(() => hiddenCurrent = !hiddenCurrent), (v) => v == null || v.isEmpty ? 'Nhập mật khẩu hiện tại' : null),
+              const SizedBox(height: 14),
+              passwordField(next, 'Mật khẩu mới', hiddenNext, () => setState(() => hiddenNext = !hiddenNext), (v) => v == null || v.length < 10 || v.length > 128 ? 'Mật khẩu mới cần 10–128 ký tự' : v == current.text ? 'Mật khẩu mới phải khác mật khẩu hiện tại' : null),
+              const SizedBox(height: 14),
+              passwordField(confirmation, 'Xác nhận mật khẩu mới', hiddenConfirmation, () => setState(() => hiddenConfirmation = !hiddenConfirmation), (v) => v != next.text ? 'Mật khẩu xác nhận không khớp' : null),
+              if (error != null) Padding(padding: const EdgeInsets.only(top: 12), child: Text(error!, style: TextStyle(color: Theme.of(context).colorScheme.error))),
+              const SizedBox(height: 20),
+              FilledButton.icon(onPressed: busy ? null : save, icon: const Icon(Icons.lock_reset), label: Text(busy ? 'Đang lưu…' : 'Xác nhận đổi mật khẩu')),
+            ])),
+          ))),
+        ]),
+      ),
+    ),
+  );
 }

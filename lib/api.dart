@@ -196,17 +196,20 @@ class Api {
     await request('/api/shops', body: {'name': name, 'type': type, 'password': password});
   }
 
-  Future<Json> updateShop(String name, String type, String currentPassword, [String? newPassword]) async {
-    final data = Map<String, dynamic>.from(
-      await request(
-        '/api/shops/current',
-        body: {'name': name, 'type': type, 'currentPassword': currentPassword, if (newPassword != null && newPassword.isNotEmpty) 'newPassword': newPassword},
-      ) as Map,
-    );
+  Future<Json> updateShop(String name, String type, Json profile) => _saveShop({
+    'name': name, 'type': type, ...profile,
+  });
 
+  Future<Json> changeShopPassword(String currentPassword, String newPassword) => _saveShop({
+    'currentPassword': currentPassword, 'newPassword': newPassword,
+  });
+
+  Future<Json> _saveShop(Json body) async {
+    final data = Map<String, dynamic>.from(
+      await request('/api/shops/current', body: body) as Map,
+    );
     shopToken = data['shopToken']?.toString();
     selectedShop = Map<String, dynamic>.from(data['shop'] as Map);
-
     return selectedShop!;
   }
 

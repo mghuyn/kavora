@@ -1,0 +1,78 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { MemoryStore } from '../src/store.js';
+import { emptyState } from '../src/data.js';
+import { registerShop, updateShop, loginShop, publicShop, shopImagePrefix } from '../src/onboarding.js';
+import { view } from '../src/domain.js';
+import { signShopToken, verifyShopToken } from '../src/security.js';
+const input = (shopCode) => ({shopCode, shopName: shopCode, shopType:'cafe', shopPassword:'Shop@2026!', ownerName:'Owner', username:'quanly', password:'Owner@2026!'});
+const changes = {name:'Kavora mới', type:'cafe', currentPassword:'Shop@2026!'};
+const file = (id) => `/media/${shopImagePrefix(id)}00000000-0000-4000-8000-000000000001.webp`;
+test('Brand profile persists and is public only inside its shop', async () => {
+  const store = new MemoryStore(emptyState());
+  const a = await registerShop(store, input('SHOP-A'));
+  const b = await registerShop(store, input('SHOP-B'));
+  const logoUrl = file(a.shop.id);
+  const bannerUrl = logoUrl.replace('000000000001', '000000000002');
+  await updateShop(store, a.owner, {...changes, logoUrl, bannerUrl, brandColor:'#66519a', description:'  Quán cà phê  '});
+  const s = await store.read();
+  const profile = view(s, a.owner).shop;
+  assert.equal(profile.brandColor, '#66519A');
+  assert.equal(profile.logoUrl, logoUrl);
+  assert.equal(profile.bannerUrl, bannerUrl);
+  assert.equal(profile.description, 'Quán cà phê');
+  assert.equal(profile.name, changes.name);
+  assert.equal(view(s, b.owner).shop.brandColor, '#28634F');
+  assert.equal(view(s, b.owner).shop.logoUrl, '');
+  assert.equal(publicShop(await loginShop(store, {shopCode:'SHOP-A',password:'Shop@2026!'})).brandColor, '#66519A');
+  assert.equal('passwordHash' in profile, false);
+});
+test('Non-owner and wrong password cannot update branding', async () => {
+  const store = new MemoryStore(emptyState());
+  const a = await registerShop(store, input('SHOP-A'));
+  const staff = {...a.owner, id:'staff1', role:'manager', username:'other'};
+  await store.transact(s => s.users.push(staff));
+  await assert.rejects(updateShop(store, staff, {...changes, brandColor:'#66519A'}), e => e.status===403);
+  await assert.rejects(updateShop(store, a.owner, {...changes, currentPassword:'wrong'}), e => e.status===403);
+});
+test('Reject invalid brand, other shop image, and preserve previous fields on omitted updates', async () => {
+  const store = new MemoryStore(emptyState());
+  const a = await registerShop(store,input('SHOP-A'));
+  const b = await registerShop(store,input('SHOP-B'));
+  await assert.rejects(updateShop(store, a.owner, {...changes, brandColor:'red'}), e => e.status===422);
+  await assert.rejects(updateShop(store, a.owner, {...changes, logoUrl:file(b.shop.id)}), e => e.status===422);
+  await assert.rejects(updateShop(store, a.owner, {...changes, description:'x'.repeat(501)}), e => e.status===422);
+  await updateShop(store,a.owner,{...changes,brandColor:'#245F92',logoUrl:file(a.shop.id)});
+  await updateShop(store,a.owner,{...changes,name:'Tên khác'});
+  let shop = (await store.read()).shops[0];
+  assert.equal(shop.brandColor,'#245F92'); assert.equal(shop.logoUrl,file(a.shop.id));
+  await updateShop(store,a.owner,{...changes,logoUrl:'',newPassword:'Other@2026!'});
+  shop = (await store.read()).shops[0];
+  assert.equal(shop.logoUrl,'');
+  assert.equal(verifyShopToken(signShopToken(shop,'a'.repeat(32)), 'a'.repeat(32)).ver,1);
+});
+
+
+test('Owner saves profile without password and password rotation is independent', async () => {
+  const store = new MemoryStore(emptyState());
+  const a = await registerShop(store,input('SHOP-A'));
+  const staff = {...a.owner, id:'staff2', username:'staff2'};
+  await store.transact(s => s.users.push(staff));
+  const old = (await store.read()).shops[0];
+  await updateShop(store,a.owner,{name:'New brand',type:'cafe',brandColor:'#942F3C'});
+  let shop = (await store.read()).shops[0];
+  assert.equal(shop.brandColor,'#942F3C');
+  assert.equal(shop.passwordHash,old.passwordHash);
+  assert.equal(shop.tokenVersion,old.tokenVersion);
+  await assert.rejects(updateShop(store,staff,{name:'No',type:'cafe'}),e=>e.status===403);
+  await assert.rejects(updateShop(store,staff,{currentPassword:'Shop@2026!',newPassword:'Changed@2026!'}),e=>e.status===403);
+  await assert.rejects(updateShop(store,a.owner,{newPassword:'Changed@2026!'}),e=>e.status===403);
+  await assert.rejects(updateShop(store,a.owner,{currentPassword:'wrong',newPassword:'Changed@2026!'}),e=>e.status===403);
+  await assert.rejects(updateShop(store,a.owner,{currentPassword:'Shop@2026!',newPassword:'short'}),e=>e.status===422);
+  await updateShop(store,a.owner,{currentPassword:'Shop@2026!',newPassword:'Changed@2026!'});
+  shop = (await store.read()).shops[0];
+  assert.equal(shop.name,'New brand'); assert.equal(shop.brandColor,'#942F3C');
+  assert.equal(shop.tokenVersion,old.tokenVersion+1);
+  await assert.rejects(loginShop(store,{shopCode:'SHOP-A',password:'Shop@2026!'}),e=>e.status===401);
+  assert.equal((await loginShop(store,{shopCode:'SHOP-A',password:'Changed@2026!'})).id,a.shop.id);
+});
