@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'api.dart';
 import 'app_image.dart';
+import 'ingredient_images.dart';
 import 'state.dart';
 
 Future<Json?> showIngredientEditor(BuildContext context, {required AppState state, Json? ingredient}) {
@@ -29,7 +30,7 @@ class _IngredientEditorState extends State<_IngredientEditor> {
   late final threshold = TextEditingController(text: widget.ingredient?['threshold']?.toString() ?? '0');
   late final price = TextEditingController(text: widget.ingredient?['price']?.toString() ?? '0');
   late final description = TextEditingController(text: widget.ingredient?['description']?.toString() ?? '');
-  late String imagePath = widget.ingredient?['imageUrl']?.toString() ?? '';
+  late String imagePath = ingredientImagePath(widget.ingredient ?? {});
 
   @override
   void dispose() {
@@ -60,6 +61,7 @@ class _IngredientEditorState extends State<_IngredientEditor> {
         children: [
           TextFormField(
             controller: name,
+            onChanged: (_) => setState(() {}),
             maxLength: 120,
             decoration: const InputDecoration(labelText: 'Tên nguyên liệu'),
             validator: (value) => value == null || value.trim().isEmpty ? 'Nhập tên nguyên liệu' : null,
@@ -150,6 +152,7 @@ class _IngredientEditorState extends State<_IngredientEditor> {
                             state: widget.state,
                             value: imagePath,
                             scope: 'ingredient',
+                            placeholderAsset: ingredientDemoPhoto(name.text),
                             icon: Icons.inventory_2_outlined,
                             onChanged: (value) => setState(() => imagePath = value),
                           ),
@@ -166,6 +169,7 @@ class _IngredientEditorState extends State<_IngredientEditor> {
                               state: widget.state,
                               value: imagePath,
                               scope: 'ingredient',
+                            placeholderAsset: ingredientDemoPhoto(name.text),
                               icon: Icons.inventory_2_outlined,
                               onChanged: (value) => setState(() => imagePath = value),
                             ),

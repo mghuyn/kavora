@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 
 import 'api.dart';
 import 'app_image.dart';
+import 'ingredient_images.dart';
 import 'detail_sheet.dart';
 import 'design_widgets.dart';
 import 'ingredient_editor.dart';
@@ -230,7 +231,7 @@ class _StockPageState extends State<StockPage> {
       subtitle: low ? 'Đang dưới ngưỡng cảnh báo' : 'Tồn kho ổn định',
       child: Column(
         children: [
-          AppImage(state: s, path: ingredient['imageUrl']?.toString() ?? '', height: 220, icon: Icons.inventory_2_outlined),
+          AppImage(state: s, path: ingredientImagePath(ingredient), placeholderAsset: ingredientDemoPhoto(ingredient['name']), height: 220, icon: Icons.inventory_2_outlined),
           DetailSection(
             title: 'Thông tin tồn kho',
             children: [
@@ -290,7 +291,7 @@ class _StockPageState extends State<StockPage> {
           children: [
             Padding(
               padding: const EdgeInsets.all(8),
-              child: AppImage(state: s, path: g['imageUrl']?.toString() ?? '', height: 142, icon: Icons.inventory_2_outlined, borderRadius: BorderRadius.circular(12)),
+              child: AppImage(state: s, path: ingredientImagePath(g), placeholderAsset: ingredientDemoPhoto(g['name']), height: 142, icon: Icons.inventory_2_outlined, borderRadius: BorderRadius.circular(12)),
             ),
             Padding(
               padding: const EdgeInsets.fromLTRB(14, 4, 14, 14),
@@ -378,7 +379,7 @@ class _StockPageState extends State<StockPage> {
       child: InkWell(
         onTap: () => showIngredientDetail(g),
         child: Row(children: [
-          SizedBox(width: 62, child: AppImage(state: s, path: g['imageUrl']?.toString() ?? '', height: 62, icon: Icons.inventory_2_outlined)),
+          SizedBox(width: 62, child: AppImage(state: s, path: ingredientImagePath(g), placeholderAsset: ingredientDemoPhoto(g['name']), height: 62, icon: Icons.inventory_2_outlined)),
           const SizedBox(width: 10),
           Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
             Text(g['name']?.toString() ?? '', maxLines: 2, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),

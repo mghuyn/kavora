@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 
 import 'api.dart';
+import 'app_image.dart';
+import 'ingredient_images.dart';
 import 'state.dart';
 import 'ui.dart';
 
@@ -148,6 +150,7 @@ class _StockDocumentPageState extends State<_StockDocumentPage> {
             contentPadding: EdgeInsets.zero,
             value: c != null,
             onChanged: saving ? null : (v) => toggle(item, v == true),
+            secondary: SizedBox(width: 54, child: AppImage(state: widget.state, path: ingredientImagePath(item), placeholderAsset: ingredientDemoPhoto(item['name']), height: 54, icon: Icons.inventory_2_outlined)),
             title: Text(item['name']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.w700)),
             subtitle: Text('Tồn hệ thống: ${fmt(stock(item))} $unit'),
             controlAffinity: ListTileControlAffinity.leading,
