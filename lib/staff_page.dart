@@ -4,6 +4,7 @@ import 'api.dart';
 import 'management_legacy.dart' as forms;
 import 'state.dart';
 import 'ui.dart';
+import 'design_widgets.dart';
 
 const _roleNotes = {
   'manager': 'Quản lý gian hàng, xem báo cáo và dùng toàn bộ nghiệp vụ.',
@@ -149,73 +150,76 @@ class _UsersPageState extends State<UsersPage> {
 
           action: FilledButton.icon(onPressed: state.busy ? null : () => edit(), icon: const Icon(Icons.person_add_alt_1), label: const Text('Cấp tài khoản')),
         ),
-        Container(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(color: const Color(0xFFEAF4FF), borderRadius: BorderRadius.circular(16)),
-          child: const Row(
-            children: [
-              Icon(Icons.info_outline, color: blue),
-              SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  'Quản lý có toàn quyền trong gian hàng. Quản trị viên hệ thống là vai trò riêng và không thể cấp từ tài khoản quản lý.',
-                  style: TextStyle(color: ink, height: 1.4),
-                ),
+        CollapsibleFilters(
+          title: 'Quyền theo vai trò',
+          summary: '${visibleRoles.length} vai trò',
+          child: Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+            Container(
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(color: const Color(0xFFEAF4FF), borderRadius: BorderRadius.circular(16)),
+              child: const Row(
+                children: [
+                  Icon(Icons.info_outline, color: blue),
+                  SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      'Quản lý có toàn quyền trong gian hàng. Quản trị viên hệ thống là vai trò riêng và không thể cấp từ tài khoản quản lý.',
+                      style: TextStyle(color: ink, height: 1.4),
+                    ),
+                  ),
+                ],
               ),
-            ],
-          ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'QUYỀN THEO VAI TRÒ',
+              style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .7),
+            ),
+            const SizedBox(height: 10),
+            SizedBox(
+              height: 124,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                itemCount: visibleRoles.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 10),
+                itemBuilder: (context, index) {
+                  final entry = visibleRoles[index];
+                  return roleCard(entry.key, entry.value);
+                },
+              ),
+            ),
+            const SizedBox(height: 18),
+          ]),
         ),
-        const SizedBox(height: 16),
-        const Text(
-          'QUYỀN THEO VAI TRÒ',
-          style: TextStyle(color: muted, fontSize: 11, fontWeight: FontWeight.w800, letterSpacing: .7),
-        ),
-        const SizedBox(height: 10),
-        SizedBox(
-          height: 124,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            itemCount: visibleRoles.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 10),
-            itemBuilder: (context, index) {
-              final entry = visibleRoles[index];
-              return roleCard(entry.key, entry.value);
-            },
-          ),
-        ),
-        const SizedBox(height: 18),
-        Row(
-          children: [
-            Expanded(
-              child: TextField(
+        const SizedBox(height: 8),
+        CollapsibleFilters(
+          key: const ValueKey('staff-filters'),
+          title: 'Tìm kiếm & lọc vai trò',
+          summary: '${visible.length} tài khoản',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TextFormField(
+                initialValue: search,
                 onChanged: (value) => setState(() => search = value),
                 decoration: const InputDecoration(hintText: 'Tìm theo tên hoặc tài khoản', prefixIcon: Icon(Icons.search)),
               ),
-            ),
-            const SizedBox(width: 10),
-            SizedBox(
-              width: 175,
-              child: DropdownButtonFormField<String>(
+              const SizedBox(height: 8),
+              DropdownButtonFormField<String>(
                 initialValue: roleFilter,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Lọc vai trò'),
                 items: [
                   const DropdownMenuItem(value: 'all', child: Text('Tất cả vai trò')),
-                  ...roles.entries.map(
-                    (entry) => DropdownMenuItem(
-                      value: entry.key,
-                      child: Text(entry.value, overflow: TextOverflow.ellipsis),
-                    ),
-                  ),
+                  ...roles.entries.map((entry) => DropdownMenuItem(value: entry.key, child: Text(entry.value, overflow: TextOverflow.ellipsis))),
                 ],
                 onChanged: (value) => setState(() => roleFilter = value ?? 'all'),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
         const SizedBox(height: 12),
-        Text('${visible.length} tài khoản', style: const TextStyle(color: muted, fontSize: 12)),
-        const SizedBox(height: 8),
         Expanded(
           child: visible.isEmpty ? const Center(child: Text('Chưa có tài khoản phù hợp.')) : ListView(children: visible.map(employeeCard).toList()),
         ),

@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 import 'api.dart';
 import 'state.dart';
 import 'ui.dart';
+import 'design_widgets.dart';
 
 double _value(dynamic value) => (value as num?)?.toDouble() ?? 0;
 
@@ -251,23 +252,34 @@ class _DashboardPageState extends State<DashboardPage> {
 
             action: IconButton(tooltip: 'Tải lại số liệu', onPressed: loading ? null : load, icon: const Icon(Icons.refresh)),
           ),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: {1: 'Hôm nay', 7: '7 ngày', 30: '30 ngày'}.entries
-                .map(
-                  (item) => ChoiceChip(
-                    label: Text(item.value),
-                    selected: days == item.key,
-                    onSelected: loading
-                        ? null
-                        : (_) {
-                            setState(() => days = item.key);
-                            load();
-                          },
-                  ),
-                )
-                .toList(),
+          CollapsibleFilters(
+            key: const ValueKey('dashboard-period'),
+            title: 'Kỳ báo cáo',
+            summary: days == 1 ? 'Hôm nay' : '$days ngày',
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: {1: 'Hôm nay', 7: '7 ngày', 30: '30 ngày'}.entries
+                      .map(
+                        (item) => ChoiceChip(
+                          label: Text(item.value),
+                          selected: days == item.key,
+                          onSelected: loading
+                              ? null
+                              : (_) {
+                                  setState(() => days = item.key);
+                                  load();
+                                },
+                        ),
+                      )
+                      .toList(),
+                ),
+              ],
+            ),
           ),
           if (loading) ...[const SizedBox(height: 8), const LinearProgressIndicator(minHeight: 3)],
           if (error != null)

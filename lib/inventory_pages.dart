@@ -163,7 +163,8 @@ class _CatalogPageState extends State<CatalogPage> {
               ? old.CatalogPage(state: s)
               : Column(
                   children: [
-                    TextField(
+                    TextFormField(
+                      initialValue: search,
                       onChanged: (v) => setState(() => search = v),
                       decoration: const InputDecoration(hintText: 'Tìm món...', prefixIcon: Icon(Icons.search)),
                     ),
@@ -401,7 +402,7 @@ class _StockPageState extends State<StockPage> {
       children: [
         SectionHeading(
           'Kho & kiểm kê',
-          'Theo dõi tồn kho, nhập xuất và kiểm đếm thực tế.',
+          '',
           action: IconButton.filled(tooltip: 'Thêm nguyên liệu', onPressed: s.busy ? null : () => edit(), icon: const Icon(Icons.add_rounded)),
         ),
         SoftTabs(
@@ -426,21 +427,34 @@ class _StockPageState extends State<StockPage> {
               ? old.StockPage(state: s)
               : Column(
                   children: [
-                    TextField(
-                      onChanged: (v) => setState(() => search = v),
-                      decoration: const InputDecoration(hintText: 'Tìm nguyên liệu trong kho', prefixIcon: Icon(Icons.search_rounded)),
-                    ),
-                    const SizedBox(height: 13),
-                    SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: Row(
+                    CollapsibleFilters(
+                      key: const ValueKey('inventory-filters'),
+                      title: 'Tìm kiếm & bộ lọc',
+                      summary: '${ingredients.length}/${all.length} mặt hàng',
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          FilterPill('Tất cả', count: all.length, selected: !lowOnly, onTap: () => setState(() => lowOnly = false)),
-                          FilterPill('Cần nhập thêm', count: lowCount, selected: lowOnly, onTap: () => setState(() => lowOnly = true)),
+                          TextFormField(
+                            initialValue: search,
+                            onChanged: (v) => setState(() => search = v),
+                            decoration: const InputDecoration(hintText: 'Tìm nguyên liệu trong kho', prefixIcon: Icon(Icons.search_rounded)),
+                          ),
+                          const SizedBox(height: 13),
+                          SingleChildScrollView(
+                            scrollDirection: Axis.horizontal,
+                            child: Row(
+                              children: [
+                                FilterPill('Tất cả', count: all.length, selected: !lowOnly, onTap: () => setState(() => lowOnly = false)),
+                                FilterPill('Cần nhập thêm', count: lowCount, selected: lowOnly, onTap: () => setState(() => lowOnly = true)),
+                              ],
+                            ),
+                          ),
+                          const SizedBox(height: 18),
                         ],
                       ),
                     ),
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 10),
                     Expanded(
                       child: LayoutBuilder(
                         builder: (context, box) {

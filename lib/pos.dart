@@ -6,6 +6,7 @@ import 'detail_sheet.dart';
 import 'design_widgets.dart';
 import 'state.dart';
 import 'ui.dart';
+import 'menu_search.dart';
 import 'operations.dart';
 
 class PosPage extends StatefulWidget {
@@ -19,6 +20,7 @@ class _PosPageState extends State<PosPage> {
   String? tableId, category;
   String search = '', area = 'Tất cả', tableFilter = 'all';
   int tab = 0;
+  bool onlyAvailable = false;
   final List<Json> cart = [];
   AppState get s => widget.state;
   Json? get table => s.rows('tables').where((t) => t['id'] == tableId).firstOrNull;
@@ -36,7 +38,7 @@ class _PosPageState extends State<PosPage> {
   }
 
   bool canSell(Json product) {
-    return product['available'] == true && portionsOf(product) > 0;
+    return product['active'] == true && product['available'] == true && portionsOf(product) > 0;
   }
 
   void select(Json t) {
@@ -51,6 +53,11 @@ class _PosPageState extends State<PosPage> {
   }
 
   void add(Json p) {
+    if (s.busy) return;
+    if (!canSell(p)) {
+      showError(context, 'Món này đang ngừng bán hoặc không đủ nguyên liệu.');
+      return;
+    }
     if (table == null || table?['status'] == 'dirty') {
       showError(context, 'Chọn bàn trống hoặc đang phục vụ trước.');
       return;
@@ -58,6 +65,10 @@ class _PosPageState extends State<PosPage> {
     final old = cart.where((x) => x['productId'] == p['id']).firstOrNull;
     final inCart = old?['quantity'] as int? ?? 0;
     final portions = portionsOf(p);
+    if (inCart >= 100) {
+      showError(context, 'Tối đa 100 suất mỗi dòng món.');
+      return;
+    }
     if (inCart >= portions) {
       showError(context, 'Không đủ nguyên liệu cho thêm ${p['name']}.');
       return;
@@ -178,6 +189,7 @@ class _PosPageState extends State<PosPage> {
   }
 
   Future<void> send() async {
+    if (cart.isEmpty || s.busy || !s.online || table == null || table?['status'] == 'dirty') return;
     final o = order;
     final body = {
       'items': cart.map((x) => {'productId': x['productId'], 'quantity': x['quantity'], 'note': x['note']}).toList(),
@@ -198,34 +210,46 @@ class _PosPageState extends State<PosPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SummaryStrip(
-          items: [
-            ('Bàn trống', '${all.where((t) => t['status'] == 'available').length}', Icons.table_restaurant_outlined, blue),
-            ('Đang phục vụ', '${all.where((t) => t['status'] == 'occupied').length}', Icons.restaurant_outlined, gold),
-            ('Cần dọn', '${all.where((t) => t['status'] == 'dirty').length}', Icons.cleaning_services_outlined, const Color(0xFF936A95)),
-            ('Tổng số bàn', '${all.length}', Icons.grid_view_rounded, muted),
-          ],
-        ),
-        const SizedBox(height: 22),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+        CollapsibleFilters(
+          key: const ValueKey('pos-tables'),
+          title: 'Tổng quan & lọc bàn',
+          summary: '${list.length}/${all.length} bàn',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (final a in ['Tất cả', ...all.map((t) => t['area'].toString()).toSet()]) FilterPill(a, selected: area == a, onTap: () => setState(() => area = a)),
+              SummaryStrip(
+                items: [
+                  ('Bàn trống', '${all.where((t) => t['status'] == 'available').length}', Icons.table_restaurant_outlined, blue),
+                  ('Đang phục vụ', '${all.where((t) => t['status'] == 'occupied').length}', Icons.restaurant_outlined, gold),
+                  ('Cần dọn', '${all.where((t) => t['status'] == 'dirty').length}', Icons.cleaning_services_outlined, const Color(0xFF936A95)),
+                  ('Tổng số bàn', '${all.length}', Icons.grid_view_rounded, muted),
+                ],
+              ),
+              const SizedBox(height: 22),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final a in ['Tất cả', ...all.map((t) => t['area'].toString()).toSet()]) FilterPill(a, selected: area == a, onTap: () => setState(() => area = a)),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 6,
+                children: [
+                  for (final entry in const {'all': 'Tất cả trạng thái', 'available': 'Bàn trống', 'occupied': 'Đang phục vụ', 'dirty': 'Cần dọn'}.entries)
+                    TextButton(
+                      onPressed: () => setState(() => tableFilter = entry.key),
+                      style: TextButton.styleFrom(foregroundColor: tableFilter == entry.key ? blue : muted),
+                      child: Text(entry.value, style: TextStyle(fontSize: 12, fontWeight: tableFilter == entry.key ? FontWeight.w700 : FontWeight.w400)),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 10),
             ],
           ),
-        ),
-        const SizedBox(height: 12),
-        Wrap(
-          spacing: 6,
-          children: [
-            for (final entry in const {'all': 'Tất cả trạng thái', 'available': 'Bàn trống', 'occupied': 'Đang phục vụ', 'dirty': 'Cần dọn'}.entries)
-              TextButton(
-                onPressed: () => setState(() => tableFilter = entry.key),
-                style: TextButton.styleFrom(foregroundColor: tableFilter == entry.key ? blue : muted),
-                child: Text(entry.value, style: TextStyle(fontSize: 12, fontWeight: tableFilter == entry.key ? FontWeight.w700 : FontWeight.w400)),
-              ),
-          ],
         ),
         const SizedBox(height: 10),
         LayoutBuilder(
@@ -306,34 +330,52 @@ class _PosPageState extends State<PosPage> {
   Widget menu() {
     final products = s
         .rows('products')
-        .where((p) => p['active'] == true && (category == null || p['categoryId'] == category) && p['name'].toString().toLowerCase().contains(search.toLowerCase()))
+        .where((p) => p['active'] == true && (category == null || p['categoryId'] == category) && menuMatches(p['name'], p['id'], search) && (!onlyAvailable || canSell(p)))
         .toList();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        TextField(
-          onChanged: (v) => setState(() => search = v),
-          decoration: const InputDecoration(hintText: 'Bạn muốn gọi món gì?', prefixIcon: Icon(Icons.search_rounded, size: 22)),
-        ),
-        const SizedBox(height: 15),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+        CollapsibleFilters(
+          key: const ValueKey('pos-menu'),
+          title: 'Tìm kiếm & bộ lọc',
+          summary: '${products.length} món',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              FilterPill('Tất cả', selected: category == null, onTap: () => setState(() => category = null)),
-              ...s.rows('categories').map((c) => FilterPill(c['name'].toString(), selected: category == c['id'], onTap: () => setState(() => category = c['id']))),
+              TextFormField(
+                initialValue: search,
+                onChanged: (v) => setState(() => search = v),
+                decoration: const InputDecoration(hintText: 'Tìm tên món hoặc mã món', prefixIcon: Icon(Icons.search_rounded, size: 22)),
+              ),
+              const SizedBox(height: 15),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    FilterPill('Tất cả', selected: category == null, onTap: () => setState(() => category = null)),
+                    ...s.rows('categories').map((c) => FilterPill(c['name'].toString(), selected: category == c['id'], onTap: () => setState(() => category = c['id']))),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 8,
+                runSpacing: 6,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  FilterChip(
+                    label: const Text('Chỉ món còn bán'),
+                    selected: onlyAvailable,
+                    onSelected: (value) => setState(() => onlyAvailable = value),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
             ],
           ),
         ),
-        const SizedBox(height: 19),
-        Row(
-          children: [
-            const Text('Chọn món yêu thích', style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700)),
-            const Spacer(),
-            Text('${products.length} món', style: const TextStyle(color: muted, fontSize: 12)),
-          ],
-        ),
-        const SizedBox(height: 14),
+        const SizedBox(height: 10),
         LayoutBuilder(
           builder: (context, box) {
             final columns = box.maxWidth < 300
@@ -372,7 +414,7 @@ class _PosPageState extends State<PosPage> {
                                   state: s,
                                   path: p['imageUrl']?.toString() ?? '',
                                   placeholderAsset: demoFoodPhoto(p['name']?.toString()),
-                                  height: 150,
+                                  height: width < 200 ? 116 : 150,
                                   icon: productIcon(p),
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -407,7 +449,7 @@ class _PosPageState extends State<PosPage> {
                             ),
                           ),
                           Padding(
-                            padding: const EdgeInsets.fromLTRB(12, 6, 12, 12),
+                            padding: EdgeInsets.fromLTRB(width < 200 ? 9 : 12, 6, width < 200 ? 9 : 12, 10),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
@@ -641,18 +683,15 @@ class _PosPageState extends State<PosPage> {
                             onPressed: s.busy
                                 ? null
                                 : () async {
-                             final note = await askText(
-  context,
-  'Ghi chú món',
-  initialValue: item['note']?.toString() ?? '',
-  allowEmpty: true,
-);
-
-if (note != null && mounted) {
-  setState(() {
-    item['note'] = note;
-  });
-}
+                                    final note = await askText(
+                                      context,
+                                      'Ghi chú món',
+                                      initialValue: item['note']?.toString() ?? '',
+                                      allowEmpty: true,
+                                    );
+                                    if (note != null && mounted) {
+                                      setState(() => item['note'] = note);
+                                    }
                                   },
                             icon: const Icon(Icons.edit_note_rounded, size: 18),
                             label: const Text('Ghi chú', style: TextStyle(fontSize: 11)),
@@ -678,7 +717,7 @@ if (note != null && mounted) {
               ),
               const SizedBox(height: 18),
               FilledButton.icon(
-                onPressed: cart.isEmpty || s.busy || !s.online ? null : send,
+                onPressed: cart.isEmpty || s.busy || !s.online || table == null || table?['status'] == 'dirty' ? null : send,
                 icon: const Icon(Icons.arrow_forward_rounded, size: 18),
                 label: Text(order == null ? 'Gửi order' : 'Gửi món bổ sung'),
               ),
@@ -714,7 +753,7 @@ if (note != null && mounted) {
         children: [
           SectionHeading(
             'Bán hàng',
-            table == null ? 'Chọn một bàn. Bắt đầu một trải nghiệm ngon.' : 'Đang nhận món cho ${table!['name']}',
+            '',
             action: table == null ? null : Tag(table!['name'], color: blue),
           ),
           SoftTabs(
@@ -726,10 +765,10 @@ if (note != null && mounted) {
             selected: '$currentTab',
             onChanged: (value) => setState(() => tab = int.parse(value)),
           ),
-          const SizedBox(height: 20),
+          const SizedBox(height: 12),
           Expanded(
             child: compact
-                ? SingleChildScrollView(child: content)
+                ? SingleChildScrollView(keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag, child: content)
                 : Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [

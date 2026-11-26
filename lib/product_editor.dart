@@ -76,6 +76,7 @@ class _ProductEditorState extends State<_ProductEditor> {
         children: [
           TextFormField(
             controller: name,
+            onChanged: (_) => setState(() {}),
             maxLength: 120,
             textInputAction: TextInputAction.next,
             decoration: const InputDecoration(labelText: 'Tên món'),
@@ -132,14 +133,12 @@ class _ProductEditorState extends State<_ProductEditor> {
             contentPadding: EdgeInsets.zero,
             value: available,
             title: const Text('Đang nhận order'),
-            subtitle: const Text('Tắt khi món tạm hết trong ngày'),
             onChanged: (value) => setState(() => available = value),
           ),
           SwitchListTile.adaptive(
             contentPadding: EdgeInsets.zero,
             value: active,
             title: const Text('Hiển thị trong thực đơn'),
-            subtitle: const Text('Tắt để lưu món nhưng không cho nhân viên thấy'),
             onChanged: (value) => setState(() => active = value),
           ),
         ],
@@ -180,6 +179,7 @@ class _ProductEditorState extends State<_ProductEditor> {
                           DeviceImageField(
                             state: widget.state,
                             value: imagePath,
+                            placeholderAsset: demoFoodPhoto(name.text),
                             onChanged: (value) {
                               setState(() => imagePath = value);
                             },
@@ -196,6 +196,7 @@ class _ProductEditorState extends State<_ProductEditor> {
                             child: DeviceImageField(
                               state: widget.state,
                               value: imagePath,
+                              placeholderAsset: demoFoodPhoto(name.text),
                               onChanged: (value) {
                                 setState(() => imagePath = value);
                               },

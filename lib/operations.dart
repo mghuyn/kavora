@@ -206,13 +206,24 @@ class _KitchenPageState extends State<KitchenPage> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const SectionHeading('Bếp & phục vụ', 'Rõ từng món. Nhịp nhàng từng lượt phục vụ.'),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+        const SectionHeading('Bếp & phục vụ', ''),
+        CollapsibleFilters(
+          key: const ValueKey('kitchen-filters'),
+          title: 'Lọc trạng thái',
+          summary: '${orders.length} đơn',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              for (final v in ['all', 'pending', 'preparing', 'ready', 'served'])
-                FilterPill(v == 'all' ? 'Tất cả đơn' : statuses[v]!, count: v == 'all' ? all.length : count(v), selected: filter == v, onTap: () => setState(() => filter = v)),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    for (final v in ['all', 'pending', 'preparing', 'ready', 'served'])
+                      FilterPill(v == 'all' ? 'Tất cả đơn' : statuses[v]!, count: v == 'all' ? all.length : count(v), selected: filter == v, onTap: () => setState(() => filter = v)),
+                  ],
+                ),
+              ),
             ],
           ),
         ),
@@ -593,45 +604,58 @@ class _InvoicePageState extends State<InvoicePage> {
       children: [
         SectionHeading(
           'Hóa đơn',
-          'Mỗi giao dịch đều rõ ràng, dễ tra cứu.',
+          '',
           action: IconButton.outlined(tooltip: 'Làm mới', onPressed: loading ? null : load, icon: const Icon(Icons.refresh_rounded)),
         ),
         Expanded(
           child: ListView(
             children: [
-              SummaryStrip(items: [('Hóa đơn trong kỳ', '${invoices.length}', Icons.receipt_long_outlined, blue), ('Tổng giá trị', money(total), Icons.payments_outlined, gold)]),
-              const SizedBox(height: 18),
-              Wrap(
-                spacing: 10,
-                runSpacing: 10,
-                children: [
-                  SizedBox(
-                    width: 160,
-                    child: TextField(
-                      controller: from,
-                      readOnly: true,
-                      onTap: () => chooseDate(from),
-                      decoration: const InputDecoration(labelText: 'Từ ngày', suffixIcon: Icon(Icons.calendar_today_outlined, size: 18)),
+              CollapsibleFilters(
+                key: const ValueKey('invoice-filters'),
+                title: 'Tổng quan & tra cứu',
+                summary: '${filtered.length} hóa đơn',
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    SummaryStrip(items: [('Hóa đơn trong kỳ', '${invoices.length}', Icons.receipt_long_outlined, blue), ('Tổng giá trị', money(total), Icons.payments_outlined, gold)]),
+                    const SizedBox(height: 18),
+                    Wrap(
+                      spacing: 10,
+                      runSpacing: 10,
+                      children: [
+                        SizedBox(
+                          width: 160,
+                          child: TextField(
+                            controller: from,
+                            readOnly: true,
+                            onTap: () => chooseDate(from),
+                            decoration: const InputDecoration(labelText: 'Từ ngày', suffixIcon: Icon(Icons.calendar_today_outlined, size: 18)),
+                          ),
+                        ),
+                        SizedBox(
+                          width: 160,
+                          child: TextField(
+                            controller: to,
+                            readOnly: true,
+                            onTap: () => chooseDate(to),
+                            decoration: const InputDecoration(labelText: 'Đến ngày', suffixIcon: Icon(Icons.calendar_today_outlined, size: 18)),
+                          ),
+                        ),
+                        FilledButton.icon(onPressed: loading ? null : load, icon: const Icon(Icons.search_rounded, size: 18), label: const Text('Tra cứu')),
+                      ],
                     ),
-                  ),
-                  SizedBox(
-                    width: 160,
-                    child: TextField(
-                      controller: to,
-                      readOnly: true,
-                      onTap: () => chooseDate(to),
-                      decoration: const InputDecoration(labelText: 'Đến ngày', suffixIcon: Icon(Icons.calendar_today_outlined, size: 18)),
+                    const SizedBox(height: 14),
+                    TextFormField(
+                      initialValue: search,
+                      onChanged: (v) => setState(() => search = v),
+                      decoration: const InputDecoration(hintText: 'Tìm theo mã hóa đơn hoặc bàn', prefixIcon: Icon(Icons.search_rounded)),
                     ),
-                  ),
-                  FilledButton.icon(onPressed: loading ? null : load, icon: const Icon(Icons.search_rounded, size: 18), label: const Text('Tra cứu')),
-                ],
+                    const SizedBox(height: 18),
+                  ],
+                ),
               ),
-              const SizedBox(height: 14),
-              TextField(
-                onChanged: (v) => setState(() => search = v),
-                decoration: const InputDecoration(hintText: 'Tìm theo mã hóa đơn hoặc bàn', prefixIcon: Icon(Icons.search_rounded)),
-              ),
-              const SizedBox(height: 18),
+              const SizedBox(height: 10),
               if (error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),

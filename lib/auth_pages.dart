@@ -109,12 +109,6 @@ class _ShopAccessPageState extends State<ShopAccessPage> {
                         textAlign: TextAlign.center,
                         style: const TextStyle(fontSize: 27, fontWeight: FontWeight.w900),
                       ),
-                      const SizedBox(height: 7),
-                      Text(
-                        registering ? 'Tạo gian hàng và tài khoản chủ quản lý.' : 'Chào bạn. Cùng bắt đầu một ngày phục vụ thật tốt.',
-                        textAlign: TextAlign.center,
-                        style: const TextStyle(color: muted),
-                      ),
                       const SizedBox(height: 24),
                       if (_isKavoraDemo && !registering) ...[
                         Container(
@@ -354,8 +348,6 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
                     ),
                     const SizedBox(height: 24),
                     const Text('Bắt đầu ca làm', style: TextStyle(fontSize: 25, fontWeight: FontWeight.w900)),
-                    const SizedBox(height: 4),
-                    const Text('Một tài khoản cho mỗi nhân viên, đúng quyền của bạn.', style: TextStyle(color: muted, fontSize: 13)),
                     if (_isKavoraDemo) ...[
                       const SizedBox(height: 10),
                       Container(
@@ -531,7 +523,6 @@ class _Logo extends StatelessWidget {
       ),
       const SizedBox(height: 11),
       const Text('KAVORA', style: TextStyle(fontSize: 27, fontWeight: FontWeight.w700, letterSpacing: 3)),
-      const Text('Mọi thao tác trong 1 nhịp', style: TextStyle(color: muted, fontSize: 12)),
     ],
   );
 }

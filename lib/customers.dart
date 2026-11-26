@@ -5,6 +5,7 @@ import 'detail_sheet.dart';
 import 'management_legacy.dart' show Field, editForm;
 import 'state.dart';
 import 'ui.dart';
+import 'design_widgets.dart';
 
 class CustomersPage extends StatefulWidget {
   final AppState state;
@@ -86,7 +87,8 @@ class _CustomersPageState extends State<CustomersPage> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          TextField(
+          TextFormField(
+            initialValue: search,
             onChanged: (value) => setState(() => search = value),
             decoration: const InputDecoration(hintText: 'Tên hoặc số điện thoại', prefixIcon: Icon(Icons.search)),
           ),
@@ -221,7 +223,11 @@ class _CustomersPageState extends State<CustomersPage> {
               if (compact) {
                 return Column(
                   children: [
-                    filterPanel(compact: true, customers: customers),
+                    CollapsibleFilters(
+                      title: 'Tìm kiếm & bộ lọc',
+                      summary: '${customers.length} khách',
+                      child: filterPanel(compact: true, customers: customers),
+                    ),
                     const SizedBox(height: 12),
                     Expanded(child: list),
                   ],

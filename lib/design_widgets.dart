@@ -10,21 +10,16 @@ class SectionHeading extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: 20),
+    padding: const EdgeInsets.only(bottom: 12),
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                title,
-                style: const TextStyle(fontSize: 28, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -.8, color: ink),
-              ),
-              const SizedBox(height: 7),
-              Text(subtitle, style: const TextStyle(color: muted, fontSize: 13, height: 1.4)),
-            ],
+          child: Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(fontSize: 25, height: 1.15, fontWeight: FontWeight.w800, letterSpacing: -.6, color: ink),
           ),
         ),
         if (action != null) ...[const SizedBox(width: 12), action!],
@@ -57,7 +52,7 @@ class SoftTabs extends StatelessWidget {
                 borderRadius: BorderRadius.circular(11),
                 onTap: () => onChanged(item.$1),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+                  padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -99,7 +94,7 @@ class FilterPill extends StatelessWidget {
         borderRadius: BorderRadius.circular(30),
         onTap: onTap,
         child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 15, vertical: 11),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -202,4 +197,75 @@ class EmptyContent extends StatelessWidget {
       ),
     ),
   );
+}
+
+// Keep search fields mounted so collapsing a filter never clears its values.
+class CollapsibleFilters extends StatefulWidget {
+  const CollapsibleFilters({super.key, required this.title, required this.summary, required this.child});
+  final String title;
+  final String summary;
+  final Widget child;
+
+  @override
+  State<CollapsibleFilters> createState() => _CollapsibleFiltersState();
+}
+
+class _CollapsibleFiltersState extends State<CollapsibleFilters> {
+  bool? expanded;
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    final compact = media.size.width < 700;
+    final open = expanded ?? !compact;
+    final usableHeight = media.size.height - media.viewInsets.bottom - media.padding.vertical;
+    final maxPanelHeight = (usableHeight * .30).clamp(64.0, 360.0).toDouble();
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: Colors.white,
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12), side: const BorderSide(color: line)),
+          child: InkWell(
+            borderRadius: BorderRadius.circular(12),
+            onTap: () {
+              if (open) FocusManager.instance.primaryFocus?.unfocus();
+              setState(() => expanded = !open);
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.tune_rounded, color: blue, size: 19),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
+                  Flexible(child: Text(widget.summary, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11))),
+                  const SizedBox(width: 6),
+                  Icon(open ? Icons.expand_less_rounded : Icons.expand_more_rounded, size: 20, color: muted),
+                ],
+              ),
+            ),
+          ),
+        ),
+        Visibility(
+          visible: open,
+          maintainState: true,
+          child: Padding(
+            padding: const EdgeInsets.only(top: 8),
+            child: compact
+                ? ConstrainedBox(
+                    constraints: BoxConstraints(maxHeight: maxPanelHeight),
+                    child: SingleChildScrollView(
+                      primary: false,
+                      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                      child: widget.child,
+                    ),
+                  )
+                : widget.child,
+          ),
+        ),
+      ],
+    );
+  }
 }

@@ -119,7 +119,6 @@ class _WorkspaceState extends State<Workspace> {
               style: TextStyle(color: ink, fontSize: 24, fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 5),
-            const Text('Các mục hiển thị theo quyền tài khoản của bạn.', style: TextStyle(color: muted, fontSize: 13)),
             const SizedBox(height: 17),
             for (final group in items.map((item) => item.group).toSet()) ...[
               Padding(
@@ -191,7 +190,6 @@ class _WorkspaceState extends State<Workspace> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('KAVORA', style: TextStyle(fontSize: 20, letterSpacing: -.6, fontWeight: FontWeight.w900)),
-                      Text('Mọi thao tác trong 1 nhịp', style: TextStyle(fontSize: 10, color: muted)),
                     ],
                   ),
                 ),

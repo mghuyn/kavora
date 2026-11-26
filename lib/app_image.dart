@@ -5,17 +5,56 @@ import 'state.dart';
 import 'ui.dart';
 
 // Ảnh mẫu chỉ dùng khi món chưa có ảnh riêng do gian hàng tải lên.
-String? demoFoodPhoto(String? name) {
-  return switch (name) {
-    'Cà phê sữa đá' => 'assets/menu/ca-phe-sua-da.png',
-    'Trà đào nhiệt đới' => 'assets/menu/tra-nhiet-doi.png',
-    'Trà đào cam sả' => 'assets/menu/tra-dao-cam-sa.png',
-    'Mì Ý bò bằm' => 'assets/menu/mi-y-bo-bam.png',
-    'Croissant bơ' => 'assets/menu/croissant-bo.png',
-    'Phở bò' => 'assets/menu/pho-bo-hero.png',
-    _ => null,
-  };
-}
+// Use a local illustrative photo only when the product has no custom image.
+// Exact product names prevent a shared generic picture from being attached to unrelated food.
+const _menuPhotos = <String, String>{
+  'cà phê đen đá': 'assets/menu/sp001.webp',
+  'bạc xỉu': 'assets/menu/sp003.webp',
+  'americano': 'assets/menu/sp004.webp',
+  'espresso': 'assets/menu/sp005.webp',
+  'cappuccino': 'assets/menu/sp006.webp',
+  'latte': 'assets/menu/sp007.webp',
+  'mocha': 'assets/menu/sp008.webp',
+  'cold brew cam': 'assets/menu/sp009.webp',
+  'cold brew sữa tươi': 'assets/menu/sp010.webp',
+  'trà vải hoa hồng': 'assets/menu/sp012.webp',
+  'trà tắc mật ong': 'assets/menu/sp013.webp',
+  'trà chanh nha đam': 'assets/menu/sp014.webp',
+  'trà ô long sen': 'assets/menu/sp015.webp',
+  'trà hibiscus berry': 'assets/menu/sp016.webp',
+  'trà sữa truyền thống': 'assets/menu/sp017.webp',
+  'trà sữa trân châu đường đen': 'assets/menu/sp018.webp',
+  'matcha latte': 'assets/menu/sp019.webp',
+  'matcha dâu': 'assets/menu/sp020.webp',
+  'chocolate latte': 'assets/menu/sp021.webp',
+  'sữa tươi trân châu đường đen': 'assets/menu/sp022.webp',
+  'cà phê đá xay': 'assets/menu/sp023.webp',
+  'cookies & cream': 'assets/menu/sp024.webp',
+  'matcha đá xay': 'assets/menu/sp025.webp',
+  'việt quất yogurt': 'assets/menu/sp026.webp',
+  'nước ép cam': 'assets/menu/sp027.webp',
+  'nước ép dưa hấu': 'assets/menu/sp028.webp',
+  'soda chanh dây': 'assets/menu/sp029.webp',
+  'soda việt quất': 'assets/menu/sp030.webp',
+  'tiramisu': 'assets/menu/sp032.webp',
+  'cheesecake chanh dây': 'assets/menu/sp033.webp',
+  'brownie chocolate': 'assets/menu/sp034.webp',
+  'khoai tây chiên': 'assets/menu/sp035.webp',
+  'gà viên sốt cay': 'assets/menu/sp036.webp',
+  'bánh mì bò trứng': 'assets/menu/sp037.webp',
+  'cơm gà teriyaki': 'assets/menu/sp039.webp',
+  'cá hồi áp chảo': 'assets/menu/sp040.webp',
+  'cà phê sữa đá': 'assets/menu/ca-phe-sua-da.webp',
+  'trà đào cam sả': 'assets/menu/tra-dao-cam-sa.webp',
+  'bánh croissant bơ': 'assets/menu/croissant-bo.webp',
+  'mì ý sốt bò bằm': 'assets/menu/mi-y-bo-bam.webp',
+  'croissant bơ': 'assets/menu/croissant-bo.webp',
+  'mì ý bò bằm': 'assets/menu/mi-y-bo-bam.webp',
+  'trà đào nhiệt đới': 'assets/menu/tra-nhiet-doi.webp',
+  'phở bò': 'assets/menu/pho-bo-hero.webp',
+};
+
+String? demoFoodPhoto(String? name) => _menuPhotos[name?.trim().toLowerCase()];
 
 class AppImage extends StatelessWidget {
   const AppImage({
@@ -55,32 +94,42 @@ class AppImage extends StatelessWidget {
     ),
   );
 
+  Widget localFallback() => placeholderAsset == null
+      ? fallback()
+      : Image.asset(placeholderAsset!, height: height, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback());
+
   @override
   Widget build(BuildContext context) {
     if (path.trim().isEmpty) {
       return ClipRRect(
         borderRadius: borderRadius,
-        child: placeholderAsset == null
-            ? fallback()
-            : Image.asset(placeholderAsset!, height: height, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback()),
+        child: localFallback(),
       );
     }
 
     return ClipRRect(
       borderRadius: borderRadius,
-      child: Image.network(state.api.imageUrl(path), height: height, width: double.infinity, fit: BoxFit.cover, errorBuilder: (_, _, _) => fallback()),
+      child: Image.network(
+        state.api.imageUrl(path),
+        height: height,
+        width: double.infinity,
+        fit: BoxFit.cover,
+        loadingBuilder: (context, child, progress) => progress == null ? child : localFallback(),
+        errorBuilder: (_, _, _) => localFallback(),
+      ),
     );
   }
 }
 
 class DeviceImageField extends StatefulWidget {
-  const DeviceImageField({super.key, required this.state, required this.value, required this.onChanged, this.scope = 'product', this.icon = Icons.restaurant_rounded});
+  const DeviceImageField({super.key, required this.state, required this.value, required this.onChanged, this.scope = 'product', this.icon = Icons.restaurant_rounded, this.placeholderAsset});
 
   final AppState state;
   final String value;
   final ValueChanged<String> onChanged;
   final String scope;
   final IconData icon;
+  final String? placeholderAsset;
 
   @override
   State<DeviceImageField> createState() => _DeviceImageFieldState();
@@ -121,7 +170,7 @@ class _DeviceImageFieldState extends State<DeviceImageField> {
       children: [
         const Text('Ảnh minh họa', style: TextStyle(fontWeight: FontWeight.w700, fontSize: 13)),
         const SizedBox(height: 8),
-        AppImage(state: widget.state, path: widget.value, height: 190, icon: widget.icon),
+        AppImage(state: widget.state, path: widget.value, height: 190, icon: widget.icon, placeholderAsset: widget.placeholderAsset),
         const SizedBox(height: 10),
         Wrap(
           spacing: 8,

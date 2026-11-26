@@ -6,6 +6,7 @@ import 'detail_sheet.dart';
 import 'management_legacy.dart' show Field, editForm;
 import 'state.dart';
 import 'ui.dart';
+import 'design_widgets.dart';
 
 class CashbookPage extends StatefulWidget {
   final AppState state;
@@ -134,29 +135,40 @@ class _CashbookPageState extends State<CashbookPage> {
               ? FilledButton.icon(onPressed: widget.state.busy ? null : add, icon: const Icon(Icons.add), label: const Text('Tạo phiếu'))
               : null,
         ),
-        Wrap(
-          spacing: 10,
-          runSpacing: 10,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: [
-            SizedBox(
-              width: 166,
-              child: TextField(
-                controller: from,
-                decoration: const InputDecoration(labelText: 'Từ YYYY-MM-DD'),
+        CollapsibleFilters(
+          key: const ValueKey('cashbook-filters'),
+          title: 'Khoảng thời gian',
+          summary: '${entries.length} phiếu',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Wrap(
+                spacing: 10,
+                runSpacing: 10,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                children: [
+                  SizedBox(
+                    width: 166,
+                    child: TextField(
+                      controller: from,
+                      decoration: const InputDecoration(labelText: 'Từ YYYY-MM-DD'),
+                    ),
+                  ),
+                  SizedBox(
+                    width: 166,
+                    child: TextField(
+                      controller: to,
+                      decoration: const InputDecoration(labelText: 'Đến YYYY-MM-DD'),
+                    ),
+                  ),
+                  OutlinedButton.icon(onPressed: loading ? null : load, icon: const Icon(Icons.search), label: const Text('Xem')),
+                ],
               ),
-            ),
-            SizedBox(
-              width: 166,
-              child: TextField(
-                controller: to,
-                decoration: const InputDecoration(labelText: 'Đến YYYY-MM-DD'),
-              ),
-            ),
-            OutlinedButton.icon(onPressed: loading ? null : load, icon: const Icon(Icons.search), label: const Text('Xem')),
-          ],
+              const SizedBox(height: 12),
+            ],
+          ),
         ),
-        const SizedBox(height: 12),
         if (loading) const LinearProgressIndicator(),
         if (error != null) Text(error!, style: const TextStyle(color: Colors.red)),
         const SizedBox(height: 8),

@@ -8,6 +8,7 @@ import 'management_legacy.dart' as forms;
 import 'product_editor.dart';
 import 'state.dart';
 import 'ui.dart';
+import 'menu_search.dart';
 
 class CatalogPage extends StatefulWidget {
   const CatalogPage({super.key, required this.state});
@@ -22,6 +23,7 @@ class _CatalogPageState extends State<CatalogPage> {
   String section = 'products';
   String categoryId = 'all';
   String search = '';
+  String productFilter = 'all';
 
   AppState get state => widget.state;
 
@@ -174,7 +176,7 @@ class _CatalogPageState extends State<CatalogPage> {
     );
   }
 
-  Widget productCard(Json p) {
+  Widget productCard(Json p, {required double cardWidth}) {
     final enabled = p['active'] == true && p['available'] == true;
     final available = (p['availablePortions'] as num?)?.toInt();
     final status = enabled && (available == null || available > 0) ? blue : gold;
@@ -194,7 +196,7 @@ class _CatalogPageState extends State<CatalogPage> {
                     state: state,
                     path: p['imageUrl']?.toString() ?? '',
                     placeholderAsset: demoFoodPhoto(p['name']?.toString()),
-                    height: 164,
+                    height: cardWidth < 200 ? 118 : 164,
                     icon: productIcon(p),
                     borderRadius: BorderRadius.circular(13),
                   ),
@@ -217,7 +219,7 @@ class _CatalogPageState extends State<CatalogPage> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.fromLTRB(14, 7, 14, 14),
+              padding: EdgeInsets.fromLTRB(cardWidth < 200 ? 10 : 14, 7, cardWidth < 200 ? 10 : 14, 10),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -278,37 +280,68 @@ class _CatalogPageState extends State<CatalogPage> {
 
   Widget productSection() {
     final all = state.rows('products');
-    final products = all.where((p) => (categoryId == 'all' || p['categoryId'] == categoryId) && '${p['name']} ${p['id']}'.toLowerCase().contains(search.toLowerCase())).toList();
+    final products = all.where((p) {
+      final portions = p['availablePortions'] as num?;
+      final ready = p['active'] == true && p['available'] == true && (portions == null || portions > 0);
+      final missingPhoto = (p['imageUrl']?.toString().trim() ?? '').isEmpty && demoFoodPhoto(p['name']?.toString()) == null;
+      final matchesFilter = switch (productFilter) {
+        'ready' => ready,
+        'unavailable' => !ready,
+        'missingPhoto' => missingPhoto,
+        _ => true,
+      };
+      return (categoryId == 'all' || p['categoryId'] == categoryId) && matchesFilter && menuMatches(p['name'], p['id'], search);
+    }).toList();
     return Column(
       children: [
-        TextField(
-          onChanged: (v) => setState(() => search = v),
-          decoration: const InputDecoration(hintText: 'Tìm món ăn, đồ uống hoặc mã món', prefixIcon: Icon(Icons.search_rounded, size: 21)),
-        ),
-        const SizedBox(height: 14),
-        SingleChildScrollView(
-          scrollDirection: Axis.horizontal,
-          child: Row(
+        CollapsibleFilters(
+          key: const ValueKey('catalog-filters'),
+          title: 'Tìm kiếm & bộ lọc',
+          summary: '${products.length}/${all.length} món',
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              FilterPill('Tất cả món', count: all.length, selected: categoryId == 'all', onTap: () => setState(() => categoryId = 'all')),
-              ...state
-                  .rows('categories')
-                  .map(
-                    (c) => FilterPill(
-                      c['name'].toString(),
-                      count: all.where((p) => p['categoryId'] == c['id']).length,
-                      selected: categoryId == c['id'],
-                      onTap: () => setState(() => categoryId = c['id'].toString()),
-                    ),
-                  ),
+              TextFormField(
+                initialValue: search,
+                onChanged: (v) => setState(() => search = v),
+                decoration: const InputDecoration(hintText: 'Tìm món ăn, đồ uống hoặc mã món', prefixIcon: Icon(Icons.search_rounded, size: 21)),
+              ),
+              const SizedBox(height: 14),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(
+                  children: [
+                    FilterPill('Tất cả món', count: all.length, selected: categoryId == 'all', onTap: () => setState(() => categoryId = 'all')),
+                    ...state
+                        .rows('categories')
+                        .map(
+                          (c) => FilterPill(
+                            c['name'].toString(),
+                            count: all.where((p) => p['categoryId'] == c['id']).length,
+                            selected: categoryId == c['id'],
+                            onTap: () => setState(() => categoryId = c['id'].toString()),
+                          ),
+                        ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 10),
+              SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: Row(children: [
+                  for (final entry in const [('all', 'Mọi trạng thái'), ('ready', 'Đang bán'), ('unavailable', 'Tạm hết / ẩn'), ('missingPhoto', 'Thiếu ảnh')])
+                    FilterPill(entry.$2, selected: productFilter == entry.$1, onTap: () => setState(() => productFilter = entry.$1)),
+                ]),
+              ),
             ],
           ),
         ),
-        const SizedBox(height: 17),
+        const SizedBox(height: 10),
         Expanded(
           child: LayoutBuilder(
             builder: (context, box) {
-              final columns = box.maxWidth < 340
+              final columns = box.maxWidth < 300
                   ? 1
                   : box.maxWidth < 700
                   ? 2
@@ -322,7 +355,7 @@ class _CatalogPageState extends State<CatalogPage> {
                   Wrap(
                     spacing: 14,
                     runSpacing: 14,
-                    children: products.map((p) => SizedBox(width: width, child: productCard(p))).toList(),
+                    children: products.map((p) => SizedBox(width: width, child: productCard(p, cardWidth: width))).toList(),
                   ),
                   const SizedBox(height: 16),
                 ],
@@ -476,7 +509,7 @@ class _CatalogPageState extends State<CatalogPage> {
     children: [
       SectionHeading(
         'Thực đơn của quán',
-        'Món ngon, công thức chuẩn, phục vụ đồng nhất.',
+        '',
         action: IconButton.filled(
           tooltip: section == 'products' ? 'Thêm món' : 'Thêm mới',
           onPressed: state.busy
@@ -500,7 +533,7 @@ class _CatalogPageState extends State<CatalogPage> {
         selected: section,
         onChanged: (value) => setState(() => section = value),
       ),
-      const SizedBox(height: 20),
+      const SizedBox(height: 12),
       Expanded(
         child: switch (section) {
           'categories' => categorySection(),
