@@ -18,13 +18,41 @@ class KitchenPage extends StatefulWidget {
 class _KitchenPageState extends State<KitchenPage> {
   String filter = 'all';
   AppState get s => widget.state;
+
+  static const activeStatuses = {'pending', 'preparing', 'ready'};
+  static const completedStatuses = {'served', 'cancelled'};
+
+  bool matchesStatus(dynamic status, String selected) {
+    if (selected == 'all') return activeStatuses.contains(status);
+    if (selected == 'history') return completedStatuses.contains(status);
+    return status == selected;
+  }
+
+  List<Json> visibleItems(Json order, String selected) {
+    return (order['items'] as List? ?? const [])
+        .whereType<Map>()
+        .map((item) => Map<String, dynamic>.from(item))
+        .where((item) => matchesStatus(item['status'], selected))
+        .toList();
+  }
+
+  String filterLabel(String selected) => switch (selected) {
+    'all' => 'Đang xử lý',
+    'pending' => 'Chờ pha chế',
+    'preparing' => 'Đang pha chế',
+    'ready' => 'Chờ phục vụ',
+    'history' => 'Đã xử lý',
+    _ => statuses[selected] ?? selected,
+  };
+
   Future<void> editItem(Json order, Json item) async {
-    final quantity = TextEditingController(text: '${item['quantity']}');
-    final note = TextEditingController(text: item['note'] ?? '');
+    String quantity = '${item['quantity']}';
+    String note = item['note']?.toString() ?? '';
     final form = GlobalKey<FormState>();
     final data = await showDialog<Json>(
       context: context,
       builder: (c) => AlertDialog(
+        scrollable: true,
         title: Text('Sửa ${item['name']}'),
         content: SizedBox(
           width: 350,
@@ -34,7 +62,8 @@ class _KitchenPageState extends State<KitchenPage> {
               mainAxisSize: MainAxisSize.min,
               children: [
                 TextFormField(
-                  controller: quantity,
+                  initialValue: quantity,
+                  onChanged: (value) => quantity = value,
                   keyboardType: TextInputType.number,
                   decoration: const InputDecoration(labelText: 'Số lượng'),
                   validator: (value) {
@@ -44,7 +73,8 @@ class _KitchenPageState extends State<KitchenPage> {
                 ),
                 const SizedBox(height: 12),
                 TextFormField(
-                  controller: note,
+                  initialValue: note,
+                  onChanged: (value) => note = value,
                   maxLength: 200,
                   decoration: const InputDecoration(labelText: 'Ghi chú'),
                 ),
@@ -57,7 +87,7 @@ class _KitchenPageState extends State<KitchenPage> {
           FilledButton(
             onPressed: () {
               if (form.currentState!.validate()) {
-                Navigator.pop(c, {'quantity': int.parse(quantity.text), 'note': note.text});
+                Navigator.pop(c, {'quantity': int.parse(quantity), 'note': note.trim()});
               }
             },
             child: const Text('Lưu'),
@@ -65,8 +95,6 @@ class _KitchenPageState extends State<KitchenPage> {
         ],
       ),
     );
-    quantity.dispose();
-    note.dispose();
     if (data != null && mounted) {
       await guarded(context, () => s.mutate('item.edit', {'orderId': order['id'], 'itemId': item['id'], 'version': order['version'], ...data}));
     }
@@ -83,10 +111,21 @@ class _KitchenPageState extends State<KitchenPage> {
   }
 
   Widget card(Json o) {
-    final items = (o['items'] as List).map((i) => Map<String, dynamic>.from(i)).where((i) => filter == 'all' || i['status'] == filter).toList();
+    final items = visibleItems(o, filter);
+    final needsPreparation = items.any(
+      (item) => item['status'] == 'pending' || item['status'] == 'preparing',
+    );
+    final readyToServe = items.any((item) => item['status'] == 'ready');
     final created = DateTime.tryParse(o['createdAt']?.toString() ?? '');
-    final elapsed = created == null ? 0 : DateTime.now().difference(created).inMinutes;
-    final accent = elapsed > 15 ? gold : blue;
+    final minutes = created == null ? 0 : DateTime.now().difference(created).inMinutes;
+    final elapsed = minutes < 0 ? 0 : minutes;
+    final accent = needsPreparation && created != null && elapsed > 15 ? gold : blue;
+    // createdAt is the order timestamp, not the preparation time of each item.
+    final badgeText = needsPreparation
+        ? (created == null ? 'Đang xử lý' : 'Đơn $elapsed phút')
+        : readyToServe
+            ? 'Chờ phục vụ'
+            : 'Đã xử lý';
     return Panel(
       padding: EdgeInsets.zero,
       child: Column(
@@ -108,7 +147,7 @@ class _KitchenPageState extends State<KitchenPage> {
                         style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
                       ),
                     ),
-                    Tag('$elapsed phút', color: accent),
+                    Tag(badgeText, color: accent),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -199,10 +238,12 @@ class _KitchenPageState extends State<KitchenPage> {
   @override
   Widget build(BuildContext context) {
     final all = s.rows('orders');
-    final orders = all.where((o) => filter == 'all' || (o['items'] as List).any((i) => i['status'] == filter)).toList()
-      ..sort((a, b) => a['createdAt'].toString().compareTo(b['createdAt'].toString()));
+    final orders = all.where((o) => visibleItems(o, filter).isNotEmpty).toList()
+      ..sort((a, b) => filter == 'history'
+          ? b['createdAt'].toString().compareTo(a['createdAt'].toString())
+          : a['createdAt'].toString().compareTo(b['createdAt'].toString()));
     int count(String status) =>
-        all.fold<int>(0, (sum, o) => sum + (o['items'] as List).where((i) => i['status'] == status).fold<int>(0, (n, i) => n + ((i['quantity'] as num?)?.toInt() ?? 0)));
+        all.where((o) => visibleItems(o, status).isNotEmpty).length;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -219,8 +260,13 @@ class _KitchenPageState extends State<KitchenPage> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final v in ['all', 'pending', 'preparing', 'ready', 'served'])
-                      FilterPill(v == 'all' ? 'Tất cả đơn' : statuses[v]!, count: v == 'all' ? all.length : count(v), selected: filter == v, onTap: () => setState(() => filter = v)),
+                    for (final v in ['all', 'pending', 'preparing', 'ready', 'history'])
+                      FilterPill(
+                        filterLabel(v),
+                        count: count(v),
+                        selected: filter == v,
+                        onTap: () => setState(() => filter = v),
+                      ),
                   ],
                 ),
               ),
@@ -239,7 +285,12 @@ class _KitchenPageState extends State<KitchenPage> {
               final width = (box.maxWidth - 16 * (columns - 1)) / columns;
               return ListView(
                 children: [
-                  if (orders.isEmpty) const EmptyContent('Bếp đã sẵn sàng', 'Các món được gửi từ màn Bán hàng sẽ xuất hiện tại đây.', icon: Icons.soup_kitchen_outlined),
+                  if (orders.isEmpty)
+                    EmptyContent(
+                      filter == 'history' ? 'Chưa có món đã xử lý' : 'Không có món cần xử lý',
+                      '',
+                      icon: Icons.soup_kitchen_outlined,
+                    ),
                   Wrap(
                     spacing: 16,
                     runSpacing: 16,
