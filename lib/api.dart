@@ -19,10 +19,9 @@ class ApiException implements Exception {
 
 class Api {
   static const _configuredBase = String.fromEnvironment('API_URL');
-  static bool get hasConfiguredBase => _configuredBase.isNotEmpty;
 
-  String base = _configuredBase.isNotEmpty
-      ? _configuredBase
+  final String base = _configuredBase.trim().isNotEmpty
+      ? _configuredBase.trim().replaceAll(RegExp(r'/+$'), '')
       : !kIsWeb && defaultTargetPlatform == TargetPlatform.android
       ? 'http://10.0.2.2:3000'
       : 'http://localhost:3000';
@@ -32,54 +31,6 @@ class Api {
 
   final http.Client _client = http.Client();
   final Map<String, String> _retryKeys = {};
-
-  bool _isLocalHost(String host) {
-    if (host == 'localhost' || host == '127.0.0.1') return true;
-
-    final parts = host.split('.');
-    if (parts.length != 4 || parts.any((part) => int.tryParse(part) == null)) return false;
-
-    final first = int.parse(parts[0]);
-    final second = int.parse(parts[1]);
-    return first == 10 || first == 192 && second == 168 || first == 172 && second >= 16 && second <= 31;
-  }
-
-  // Thử kết nối trước khi chuyển thiết bị sang một API khác.
-  Future<void> checkServer(String address) async {
-    final uri = Uri.tryParse(address.trim());
-    if (uri == null) {
-      throw const ApiException('Nhập địa chỉ HTTPS hoặc IP mạng Wi‑Fi nội bộ, ví dụ http://192.168.1.5:3000.');
-    }
-
-    final host = uri.host.toLowerCase();
-    final local = _isLocalHost(host);
-    final invalid =
-        host.isEmpty ||
-        uri.userInfo.isNotEmpty ||
-        uri.hasQuery ||
-        uri.hasFragment ||
-        (uri.path.isNotEmpty && uri.path != '/') ||
-        (uri.scheme != 'https' && !(uri.scheme == 'http' && local));
-    if (invalid) {
-      throw const ApiException('Nhập địa chỉ HTTPS hoặc IP mạng Wi‑Fi nội bộ, ví dụ http://192.168.1.5:3000.');
-    }
-    try {
-      final url = '${address.replaceAll(RegExp(r'/+$'), '')}/health';
-      final response = await _client.get(Uri.parse(url)).timeout(const Duration(seconds: 20));
-      final result = jsonDecode(utf8.decode(response.bodyBytes));
-      if (response.statusCode != 200 || result is! Map || result['ok'] != true) {
-        throw const ApiException('Địa chỉ này không phải máy chủ KAVORA.');
-      }
-    } on ApiException {
-      rethrow;
-    } on TimeoutException {
-      throw const ApiException('Máy chủ phản hồi quá chậm. Nếu dùng Render, hãy chờ dịch vụ khởi động rồi thử lại.');
-    } on http.ClientException {
-      throw const ApiException('Không gặp máy chủ. Kiểm tra cùng Wi-Fi, IP, cổng 3000 và Windows Firewall.');
-    } catch (_) {
-      throw const ApiException('Không kiểm tra được máy chủ. Kiểm tra lại địa chỉ API.');
-    }
-  }
 
   // Ảnh API lưu có đường dẫn dạng /media/ten-anh.jpg.
   // Hàm này ghép thêm địa chỉ API để điện thoại hiển thị được ảnh.
@@ -125,7 +76,7 @@ class Api {
     } on TimeoutException {
       throw const ApiException('Máy chủ phản hồi quá chậm. Giữ nguyên dữ liệu rồi thử lại.', 408);
     } on http.ClientException {
-      throw const ApiException('Không gặp được máy chủ API. Kiểm tra địa chỉ đã kết nối và mạng Internet/Wi-Fi.');
+      throw const ApiException('Không kết nối được máy chủ API. Kiểm tra backend và kết nối mạng.');
     } on FormatException {
       throw const ApiException('Máy chủ trả về dữ liệu không hợp lệ. Hãy kiểm tra log backend.');
     } catch (_) {

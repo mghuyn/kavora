@@ -41,11 +41,15 @@ class AppState extends ChangeNotifier {
       final code = prefs.getString('kavora_shop_code');
       final name = prefs.getString('kavora_shop_name');
       final type = prefs.getString('kavora_shop_type');
-      final apiBase = prefs.getString('kavora_api_base');
-      // URL truyền khi chạy app phải thắng địa chỉ Wi-Fi cũ đã lưu. Nếu không,
-      // máy từng chạy localhost sẽ luôn báo mất kết nối dù đã truyền API_URL mới.
-      if (!Api.hasConfiguredBase && apiBase != null && apiBase.isNotEmpty) {
-        api.base = apiBase;
+      // Không dùng địa chỉ máy chủ do người dùng nhập ở các phiên bản cũ.
+      // Chỉ khôi phục phiên nếu máy chủ không thay đổi.
+      final previousBase = prefs.getString('kavora_session_api') ?? prefs.getString('kavora_api_base');
+      await prefs.remove('kavora_api_base');
+      if (previousBase != null && previousBase.replaceAll(RegExp(r'/+$'), '') != api.base) {
+        for (final key in ['token', 'id', 'code', 'name', 'type', 'logo', 'banner', 'description', 'color']) {
+          await prefs.remove('kavora_shop_$key');
+        }
+        return;
       }
       if (token != null && id != null && code != null && name != null) {
         api.shopToken = token;
@@ -64,6 +68,7 @@ class AppState extends ChangeNotifier {
     final token = api.shopToken;
     if (shop == null || token == null) return;
     final prefs = await SharedPreferences.getInstance();
+    await prefs.setString('kavora_session_api', api.base);
     await prefs.setString('kavora_shop_token', token);
     await prefs.setString('kavora_shop_id', shop['id'].toString());
     await prefs.setString('kavora_shop_code', shop['code'].toString());
@@ -79,19 +84,6 @@ class AppState extends ChangeNotifier {
     await api.loginShop(code, password);
     await _rememberShop();
     adminLogin = false;
-    notifyListeners();
-  }
-
-  Future<void> setApiBase(String value) async {
-    final next = value.trim().replaceAll(RegExp(r'/+$'), '');
-    await api.checkServer(next);
-    if (next != api.base) await forgetShop();
-    api.base = next;
-    _failedRefreshes = 0;
-    online = true;
-    error = null;
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('kavora_api_base', api.base);
     notifyListeners();
   }
 

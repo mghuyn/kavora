@@ -4,6 +4,7 @@ import 'auth_pages.dart';
 import 'state.dart';
 import 'push_notifications.dart';
 import 'ui.dart';
+import 'shop_brand.dart';
 import 'workspace_shell.dart';
 
 export 'workspace_shell.dart' show Workspace;
@@ -33,17 +34,24 @@ class _KavoraAppState extends State<KavoraApp> {
   }
 
   @override
-  Widget build(BuildContext context) => MaterialApp(
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: state,
+    builder: (context, _) {
+      final shop = state.data == null ? state.selectedShop : state.data?['shop'];
+      final brand = shop is Map ? shop['brandColor'] : null;
+      final primary = brandPrimary(brand);
+      final background = brandBackground(brand);
+      return MaterialApp(
     scaffoldMessengerKey: PushNotifications.messenger,
     debugShowCheckedModeBanner: false,
-    title: 'KAVORA · Mọi thao tác trong 1 nhịp',
+    title: 'KAVORA',
     theme: ThemeData(
       useMaterial3: true,
       fontFamily: 'Roboto',
-      scaffoldBackgroundColor: canvas,
+      scaffoldBackgroundColor: background,
       visualDensity: VisualDensity.standard,
       splashFactory: InkSparkle.splashFactory,
-      colorScheme: ColorScheme.fromSeed(brightness: Brightness.light, seedColor: blue, primary: blue, secondary: gold, surface: Colors.white),
+      colorScheme: ColorScheme.fromSeed(brightness: Brightness.light, seedColor: brandSeed(brand), primary: primary, onPrimary: Colors.white, secondary: gold, surface: Colors.white),
       textTheme: const TextTheme(
         headlineSmall: TextStyle(color: ink, fontSize: 26, fontWeight: FontWeight.w800),
         titleLarge: TextStyle(color: ink, fontSize: 21, fontWeight: FontWeight.w800),
@@ -84,7 +92,7 @@ class _KavoraAppState extends State<KavoraApp> {
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
-          borderSide: const BorderSide(color: blue, width: 1.6),
+          borderSide: BorderSide(color: primary, width: 1.6),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
@@ -105,24 +113,24 @@ class _KavoraAppState extends State<KavoraApp> {
         ),
       ),
       dividerTheme: const DividerThemeData(color: line, thickness: 1),
-      listTileTheme: const ListTileThemeData(iconColor: blue, textColor: ink),
+      listTileTheme: ListTileThemeData(iconColor: primary, textColor: ink),
       bottomSheetTheme: const BottomSheetThemeData(backgroundColor: Colors.white, surfaceTintColor: Colors.transparent, showDragHandle: true),
+      iconTheme: IconThemeData(color: primary),
       navigationBarTheme: NavigationBarThemeData(
         backgroundColor: Colors.white,
-        indicatorColor: blue.withValues(alpha: .13),
+        indicatorColor: primary.withValues(alpha: .13),
         elevation: 0,
         labelTextStyle: WidgetStateProperty.resolveWith((states) => TextStyle(fontSize: 11, fontWeight: states.contains(WidgetState.selected) ? FontWeight.w800 : FontWeight.w600)),
       ),
       chipTheme: ChipThemeData(
         backgroundColor: Colors.white,
-        selectedColor: blue.withValues(alpha: .12),
+        selectedColor: primary.withValues(alpha: .12),
         side: const BorderSide(color: line),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       ),
     ),
-    home: AnimatedBuilder(
-      animation: state,
-      builder: (context, _) => state.data == null ? AccessGate(state: state) : Workspace(state: state),
-    ),
+    home: state.data == null ? AccessGate(state: state) : Workspace(state: state),
+      );
+    },
   );
 }

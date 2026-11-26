@@ -5,6 +5,7 @@ import 'api.dart';
 import 'state.dart';
 import 'ui.dart';
 import 'design_widgets.dart';
+import 'shop_brand.dart';
 
 double _value(dynamic value) => (value as num?)?.toDouble() ?? 0;
 
@@ -252,6 +253,10 @@ class _DashboardPageState extends State<DashboardPage> {
 
             action: IconButton(tooltip: 'Tải lại số liệu', onPressed: loading ? null : load, icon: const Icon(Icons.refresh)),
           ),
+          if (state.data?['shop']?['bannerUrl']?.toString().isNotEmpty == true) ...[
+            ShopBanner(state: state, path: state.data!['shop']['bannerUrl'].toString(), name: state.data!['shop']['name'].toString(), height: 125),
+            const SizedBox(height: 12),
+          ],
           CollapsibleFilters(
             key: const ValueKey('dashboard-period'),
             title: 'Kỳ báo cáo',

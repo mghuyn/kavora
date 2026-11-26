@@ -13,6 +13,8 @@ export class Realtime extends EventEmitter {
     this.lastError = null;
     this.lastPublished = 0;
     this.busy = false;
+    this.flushAgain = false;
+    this.needsSnapshot = false;
     this.timer = null;
     this.app = null;
     this.ref = null;
@@ -80,6 +82,7 @@ export class Realtime extends EventEmitter {
       this.ref.on("child_added", changed, failed);
       this.ref.on("child_changed", changed, failed);
 
+      this.needsSnapshot = true;
       this.mode = "firebase";
       this.lastError = null;
     } catch (error) {
@@ -105,7 +108,10 @@ export class Realtime extends EventEmitter {
   }
 
   async flush() {
-    if (this.busy) return;
+    if (this.busy) {
+      this.flushAgain = true;
+      return;
+    }
 
     this.busy = true;
 
@@ -113,7 +119,7 @@ export class Realtime extends EventEmitter {
       const state = await this.store.read();
       const pending = (state.outbox ?? []).filter((row) => !row.published);
 
-      if (!pending.length) {
+      if (!pending.length && !this.needsSnapshot) {
         // Không còn việc cần đồng bộ: xóa lỗi tạm thời cũ nếu backend realtime
         // hiện đã hoạt động. Lỗi cấu hình Firebase (không có ref) vẫn được giữ.
         if (!this.requestedFirebase || this.ref) this.lastError = null;
@@ -128,6 +134,10 @@ export class Realtime extends EventEmitter {
         const shopIds = new Set(
           pending.map((row) => row.shopId).filter(Boolean),
         );
+
+        if (this.needsSnapshot) {
+          for (const shop of state.shops ?? []) shopIds.add(shop.id);
+        }
 
         for (const shopId of shopIds) {
           const orders = Object.fromEntries(
@@ -203,6 +213,7 @@ export class Realtime extends EventEmitter {
         }
       });
 
+      this.needsSnapshot = false;
       this.lastPublished = state.revision;
 
       this.lastError = null;
@@ -211,6 +222,11 @@ export class Realtime extends EventEmitter {
       console.error("Không đồng bộ được realtime:", error.message);
     } finally {
       this.busy = false;
+      if (this.flushAgain) {
+        this.flushAgain = false;
+        // Một thay đổi có thể đến khi lần ghi trước đang chờ Firebase.
+        await this.flush();
+      }
     }
   }
 

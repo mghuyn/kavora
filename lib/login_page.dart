@@ -59,20 +59,6 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  Future<void> configureServer() async {
-    final value = await askText(context, 'Địa chỉ máy tính đang chạy API\nVí dụ: http://192.168.1.5:3000');
-    if (value == null || !mounted) return;
-
-    final uri = Uri.tryParse(value);
-    if (uri == null || !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
-      showError(context, 'Địa chỉ chưa đúng. Ví dụ: http://192.168.1.5:3000');
-      return;
-    }
-
-    widget.state.api.base = value.replaceAll(RegExp(r'/+$'), '');
-    ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Đã lưu địa chỉ máy chủ trên thiết bị này.')));
-  }
-
   InputDecoration fieldDecoration(String label, IconData icon) => InputDecoration(
     labelText: label,
     prefixIcon: Icon(icon, color: blue),
@@ -220,12 +206,6 @@ class _LoginPageState extends State<LoginPage> {
                         ],
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 16),
-
-                  TextButton(
-                    onPressed: configureServer,
-                    child: const Text('Chỉ cài địa chỉ này khi chạy trên điện thoại thật', textAlign: TextAlign.center, style: TextStyle(fontSize: 11)),
                   ),
                 ],
               ),

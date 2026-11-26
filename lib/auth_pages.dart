@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'state.dart';
 import 'ui.dart';
+import 'shop_brand.dart';
 
 const _isKavoraDemo = bool.fromEnvironment('KAVORA_DEMO', defaultValue: false);
 
@@ -253,7 +254,6 @@ class _ShopAccessPageState extends State<ShopAccessPage> {
                         icon: const Icon(Icons.admin_panel_settings_outlined),
                         label: const Text('Quản trị hệ thống'),
                       ),
-                      _ConnectionButton(state: widget.state),
                     ],
                   ),
                 ),
@@ -332,7 +332,7 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
                       ),
                       child: Row(
                         children: [
-                          const Icon(Icons.storefront_rounded, color: blue),
+                          ShopLogo(state: widget.state, path: shop['logoUrl']?.toString() ?? '', name: shop['name']?.toString() ?? 'Kavora', size: 42),
                           const SizedBox(width: 11),
                           Expanded(
                             child: Column(
@@ -406,7 +406,6 @@ class _StaffLoginPageState extends State<StaffLoginPage> {
                       icon: const Icon(Icons.admin_panel_settings_outlined),
                       label: const Text('Quản trị hệ thống'),
                     ),
-                    _ConnectionButton(state: widget.state),
                   ],
                 ),
               ),
@@ -513,7 +512,7 @@ class _Logo extends StatelessWidget {
       Container(
         width: 66,
         height: 66,
-        decoration: BoxDecoration(color: blue, borderRadius: BorderRadius.circular(22)),
+        decoration: BoxDecoration(color: Theme.of(context).colorScheme.primary, borderRadius: BorderRadius.circular(22)),
         child: const Center(
           child: Text(
             'K',
@@ -560,35 +559,5 @@ class _ErrorText extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(top: 12),
     child: Text(message, style: const TextStyle(color: Colors.red)),
-  );
-}
-
-class _ConnectionButton extends StatelessWidget {
-  const _ConnectionButton({required this.state});
-
-  final AppState state;
-
-  @override
-  Widget build(BuildContext context) => TextButton.icon(
-    onPressed: () async {
-      final value = await askText(context, 'Máy chủ cùng Wi-Fi (http://192.168.x.x:3000) hoặc HTTPS');
-      if (value == null) return;
-      final uri = Uri.tryParse(value);
-      if (uri == null || !['http', 'https'].contains(uri.scheme) || uri.host.isEmpty || uri.userInfo.isNotEmpty) {
-        if (context.mounted) showError(context, 'Địa chỉ API không hợp lệ.');
-        return;
-      }
-      try {
-        await state.setApiBase(value);
-      } catch (error) {
-        if (context.mounted) showError(context, error);
-        return;
-      }
-      if (context.mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('Đã kết nối: ${state.api.base}')));
-      }
-    },
-    icon: const Icon(Icons.wifi_rounded, size: 16),
-    label: const Text('Kết nối Wi-Fi', style: TextStyle(fontSize: 12)),
   );
 }

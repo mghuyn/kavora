@@ -14,6 +14,7 @@ import 'pos.dart';
 import 'push_notifications.dart';
 import 'state.dart';
 import 'ui.dart';
+import 'shop_brand.dart';
 
 // Mỗi chức năng chỉ xuất hiện nếu API cấp quyền cho tài khoản đang đăng nhập.
 class _Section {
@@ -90,6 +91,7 @@ class _WorkspaceState extends State<Workspace> {
     _ => DashboardPage(state: widget.state),
   };
 
+  Color get primary => Theme.of(context).colorScheme.primary;
   String get shopName => widget.state.data?['shop']?['name']?.toString() ?? 'KAVORA';
 
   String get roleName => roleNames[widget.state.user['role']] ?? 'Nhân viên';
@@ -105,7 +107,7 @@ class _WorkspaceState extends State<Workspace> {
     final choice = await showModalBottomSheet<String>(
       context: context,
       showDragHandle: true,
-      backgroundColor: canvas,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       isScrollControlled: true,
       useSafeArea: true,
       shape: const RoundedRectangleBorder(borderRadius: BorderRadius.vertical(top: Radius.circular(28))),
@@ -135,9 +137,9 @@ class _WorkspaceState extends State<Workspace> {
                     for (final item in items.where((item) => item.group == group))
                       ListTile(
                         contentPadding: const EdgeInsets.symmetric(horizontal: 16),
-                        leading: Icon(item.icon, color: blue, size: 21),
+                        leading: Icon(item.icon, color: primary, size: 21),
                         title: Text(item.title, style: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600)),
-                        trailing: selected == item.key ? const Icon(Icons.check_circle_rounded, color: blue) : const Icon(Icons.chevron_right_rounded, color: muted),
+                        trailing: selected == item.key ? Icon(Icons.check_circle_rounded, color: primary) : const Icon(Icons.chevron_right_rounded, color: muted),
                         onTap: () => Navigator.pop(sheet, item.key),
                       ),
                   ],
@@ -159,22 +161,18 @@ class _WorkspaceState extends State<Workspace> {
     }
   }
 
-  Widget _brand({bool small = false}) => Container(
-    width: small ? 39 : 45,
-    height: small ? 39 : 45,
-    decoration: BoxDecoration(color: blue, borderRadius: BorderRadius.circular(small ? 13 : 16)),
-    alignment: Alignment.center,
-    child: Text(
-      'K',
-      style: TextStyle(color: Colors.white, fontSize: small ? 22 : 25, fontWeight: FontWeight.w800),
-    ),
+  Widget _brand({bool small = false}) => ShopLogo(
+    state: widget.state,
+    path: widget.state.data?['shop']?['logoUrl']?.toString() ?? '',
+    name: shopName,
+    size: small ? 39 : 45,
   );
 
   Widget _sidebar(List<_Section> items) => Container(
     width: 228,
-    decoration: const BoxDecoration(
-      color: Color(0xFFEEF1EA),
-      border: Border(right: BorderSide(color: line)),
+    decoration: BoxDecoration(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      border: const Border(right: BorderSide(color: line)),
     ),
     child: SafeArea(
       child: Column(
@@ -219,10 +217,10 @@ class _WorkspaceState extends State<Workspace> {
                           dense: true,
                           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
                           contentPadding: const EdgeInsets.symmetric(horizontal: 13),
-                          leading: Icon(item.icon, size: 21, color: selected == item.key ? blue : muted),
+                          leading: Icon(item.icon, size: 21, color: selected == item.key ? primary : muted),
                           title: Text(
                             item.title,
-                            style: TextStyle(color: selected == item.key ? blue : ink, fontWeight: selected == item.key ? FontWeight.w800 : FontWeight.w600),
+                            style: TextStyle(color: selected == item.key ? primary : ink, fontWeight: selected == item.key ? FontWeight.w800 : FontWeight.w600),
                           ),
                           onTap: () => _select(item.key),
                         ),
@@ -239,10 +237,10 @@ class _WorkspaceState extends State<Workspace> {
               child: ListTile(
                 contentPadding: const EdgeInsets.only(left: 12, right: 3),
                 leading: CircleAvatar(
-                  backgroundColor: blue.withValues(alpha: .12),
+                  backgroundColor: primary.withValues(alpha: .12),
                   child: Text(
                     initial,
-                    style: const TextStyle(color: blue, fontWeight: FontWeight.w800),
+                    style: TextStyle(color: primary, fontWeight: FontWeight.w800),
                   ),
                 ),
                 title: Text(
@@ -301,24 +299,24 @@ class _WorkspaceState extends State<Workspace> {
                   : widget.state.live
                   ? 'Đang đồng bộ'
                   : 'Đã kết nối',
-              color: widget.state.online ? blue : gold,
+              color: widget.state.online ? primary : gold,
             ),
           ),
         if (!widget.state.online && !wide)
           const Padding(
             padding: EdgeInsets.only(right: 4),
-            child: Icon(Icons.wifi_off_rounded, color: Color(0xFFCA8D40)),
+            child: Icon(Icons.cloud_off_outlined, color: Color(0xFFCA8D40)),
           ),
         if (widget.state.can('chat') && selected != 'chat')
           IconButton(
             tooltip: 'Tin nhắn nội bộ',
             onPressed: () => _select('chat'),
-            icon: const Icon(Icons.chat_bubble_outline_rounded, color: blue),
+            icon: Icon(Icons.chat_bubble_outline_rounded, color: primary),
           ),
         IconButton(
           tooltip: 'Làm mới dữ liệu',
           onPressed: widget.state.refresh,
-          icon: const Icon(Icons.refresh_rounded, color: blue),
+          icon: Icon(Icons.refresh_rounded, color: primary),
         ),
         if (!wide)
           InkWell(
@@ -326,10 +324,10 @@ class _WorkspaceState extends State<Workspace> {
             borderRadius: BorderRadius.circular(24),
             child: CircleAvatar(
               radius: 17,
-              backgroundColor: blue.withValues(alpha: .11),
+              backgroundColor: primary.withValues(alpha: .11),
               child: Text(
                 initial,
-                style: const TextStyle(color: blue, fontWeight: FontWeight.w800),
+                style: TextStyle(color: primary, fontWeight: FontWeight.w800),
               ),
             ),
           ),
@@ -365,7 +363,7 @@ class _WorkspaceState extends State<Workspace> {
               for (final item in quick)
                 NavigationDestination(
                   icon: Icon(item.icon, size: 23),
-                  selectedIcon: Icon(item.icon, size: 23, color: blue),
+                  selectedIcon: Icon(item.icon, size: 23, color: primary),
                   label: switch (item.key) {
                     'dashboard' => 'Tổng quan',
                     'pos' => 'Bán hàng',
@@ -406,7 +404,7 @@ class _WorkspaceState extends State<Workspace> {
     final wide = MediaQuery.sizeOf(context).width >= 960;
 
     return Scaffold(
-      backgroundColor: canvas,
+      backgroundColor: Theme.of(context).scaffoldBackgroundColor,
       body: SafeArea(
         bottom: false,
         child: Row(

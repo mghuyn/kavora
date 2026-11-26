@@ -192,7 +192,7 @@ class _ChatPageState extends State<ChatPage> {
               if (!mine)
                 CircleAvatar(
                   radius: 15,
-                  backgroundColor: gold.withValues(alpha: .18),
+                  backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: .14),
                   child: Text(
                     avatar,
                     style: const TextStyle(color: ink, fontWeight: FontWeight.w800),
@@ -205,7 +205,7 @@ class _ChatPageState extends State<ChatPage> {
                   margin: const EdgeInsets.only(bottom: 10),
                   padding: const EdgeInsets.fromLTRB(13, 10, 13, 8),
                   decoration: BoxDecoration(
-                    color: mine ? blue : Colors.white,
+                    color: mine ? Theme.of(context).colorScheme.primary : Colors.white,
                     border: mine ? null : Border.all(color: line),
                     borderRadius: BorderRadius.only(
                       topLeft: const Radius.circular(18),

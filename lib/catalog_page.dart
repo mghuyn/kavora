@@ -400,7 +400,7 @@ class _CatalogPageState extends State<CatalogPage> {
                           Container(
                             padding: const EdgeInsets.all(13),
                             decoration: BoxDecoration(color: const Color(0xFFECF2EB), borderRadius: BorderRadius.circular(14)),
-                            child: const Icon(Icons.restaurant_menu_rounded, color: blue),
+                            child: Icon(_categoryIcon(c['name']?.toString() ?? ''), color: Theme.of(context).colorScheme.primary),
                           ),
                           const SizedBox(width: 14),
                           Expanded(
@@ -543,4 +543,12 @@ class _CatalogPageState extends State<CatalogPage> {
       ),
     ],
   );
+}
+
+IconData _categoryIcon(String name) {
+  final n = name.toLowerCase();
+  if (n.contains('cà phê')) return Icons.coffee_rounded;
+  if (n.contains('bánh')) return Icons.bakery_dining_rounded;
+  if (n.contains('trà') || n.contains('nước') || n.contains('đá xay') || n.contains('soda')) return Icons.local_drink_rounded;
+  return Icons.restaurant_rounded;
 }

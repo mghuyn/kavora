@@ -56,7 +56,7 @@ class SoftTabs extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(item.$3, size: 18, color: active ? blue : muted),
+                      Icon(item.$3, size: 18, color: active ? Theme.of(context).colorScheme.primary : muted),
                       const SizedBox(width: 8),
                       Text(
                         item.$2,
@@ -85,10 +85,10 @@ class FilterPill extends StatelessWidget {
   Widget build(BuildContext context) => Padding(
     padding: const EdgeInsets.only(right: 8),
     child: Material(
-      color: selected ? ink : Colors.white,
+      color: selected ? Theme.of(context).colorScheme.primary : Colors.white,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(30),
-        side: BorderSide(color: selected ? ink : line),
+        side: BorderSide(color: selected ? Theme.of(context).colorScheme.primary : line),
       ),
       child: InkWell(
         borderRadius: BorderRadius.circular(30),
@@ -179,7 +179,7 @@ class EmptyContent extends StatelessWidget {
           Container(
             padding: const EdgeInsets.all(21),
             decoration: const BoxDecoration(color: Color(0xFFEAF1ED), shape: BoxShape.circle),
-            child: Icon(icon, size: 31, color: blue),
+            child: Icon(icon, size: 31, color: Theme.of(context).colorScheme.primary),
           ),
           const SizedBox(height: 18),
           Text(
@@ -237,7 +237,7 @@ class _CollapsibleFiltersState extends State<CollapsibleFilters> {
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               child: Row(
                 children: [
-                  const Icon(Icons.tune_rounded, color: blue, size: 19),
+                  Icon(Icons.tune_rounded, color: Theme.of(context).colorScheme.primary, size: 19),
                   const SizedBox(width: 8),
                   Expanded(child: Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13))),
                   Flexible(child: Text(widget.summary, textAlign: TextAlign.end, maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(color: muted, fontSize: 11))),

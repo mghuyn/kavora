@@ -97,12 +97,12 @@ class AuthBackdrop extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => DecoratedBox(
-    decoration: const BoxDecoration(
-      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Color(0xFFF0F2E9), Color(0xFFF8F8F2), Color(0xFFF4EBDD)]),
+    decoration: BoxDecoration(
+      gradient: LinearGradient(begin: Alignment.topLeft, end: Alignment.bottomRight, colors: [Theme.of(context).scaffoldBackgroundColor, Colors.white, Theme.of(context).scaffoldBackgroundColor]),
     ),
     child: Stack(
       children: [
-        Positioned(top: -135, right: -125, child: _Glow(size: 360, color: blue.withValues(alpha: .09))),
+        Positioned(top: -135, right: -125, child: _Glow(size: 360, color: Theme.of(context).colorScheme.primary.withValues(alpha: .09))),
         Positioned(bottom: -165, left: -140, child: _Glow(size: 400, color: gold.withValues(alpha: .10))),
         SafeArea(child: child),
       ],
@@ -189,7 +189,7 @@ Future<bool> confirm(BuildContext context, String title, String detail) async =>
     false;
 
 // Dùng trang riêng để Flutter quản lý vòng đời ô nhập liệu.
-// Giữ tương thích với các lời gọi askText cũ (ghi chú, Wi-Fi, lý do hủy).
+// Giữ tương thích với các lời gọi askText cũ (ghi chú, lý do hủy).
 Future<String?> askText(
   BuildContext context,
   String title, {
