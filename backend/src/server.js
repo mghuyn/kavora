@@ -4,6 +4,7 @@ import { demoShowcaseState } from "./demo-showcase.js";
 import { SqlStore } from "./sql-store.js";
 import { Realtime } from "./realtime.js";
 import { createApp } from "./app.js";
+import { startSepayInbox } from "./sepay-inbox.js";
 
 const storage = process.env.STORAGE ?? "demo";
 if (!["demo", "sql"].includes(storage)) {
@@ -30,6 +31,7 @@ const realtime = new Realtime(store);
 await realtime.start();
 
 const app = createApp(store, realtime);
+const stopSepayInbox = startSepayInbox(app.locals.integrations, realtime);
 const port = Number(process.env.PORT ?? 3000);
 const host = process.env.HOST ?? "0.0.0.0";
 const server = app.listen(port, host, () => {
@@ -46,6 +48,7 @@ const server = app.listen(port, host, () => {
 
 for (const signal of ["SIGINT", "SIGTERM"]) {
   process.on(signal, () => {
+    stopSepayInbox();
     server.close(async () => {
       await realtime.stop();
       await store.close?.();
