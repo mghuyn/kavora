@@ -19,6 +19,8 @@ class AppState extends ChangeNotifier {
   StreamSubscription<int>? _events;
   Timer? _poll;
   Timer? _reconnect;
+  Timer? _refreshDebounce;
+  int? _pendingRevision;
   bool _refreshing = false;
   bool _disposed = false;
   int _session = 0;
@@ -182,7 +184,7 @@ class AppState extends ChangeNotifier {
     updatedAt = DateTime.now();
     _connect();
     // Đăng ký mã nhận thông báo sau khi biết nhân viên đang ở gian hàng nào.
-    PushNotifications.attach(api);
+    PushNotifications.attach(api, shopId: data?['shop']?['id']?.toString());
     _poll?.cancel();
     _poll = Timer.periodic(const Duration(seconds: 20), (_) => refresh());
     notifyListeners();
@@ -211,6 +213,19 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  void _scheduleLiveRefresh(int revision) {
+    if (_disposed || data == null || revision == data?['revision']) return;
+    _pendingRevision = revision;
+    if (_refreshing || _refreshDebounce?.isActive == true) return;
+    _refreshDebounce = Timer(const Duration(milliseconds: 120), () {
+      _refreshDebounce = null;
+      if (_disposed || data == null || _refreshing) return;
+      final pending = _pendingRevision;
+      _pendingRevision = null;
+      if (pending != null && pending != data?['revision']) unawaited(refresh());
+    });
+  }
+
   void _connect() {
     _events?.cancel();
     _reconnect?.cancel();
@@ -224,9 +239,11 @@ class AppState extends ChangeNotifier {
 
     _events = api.events().listen(
       (revision) {
+        if (_disposed || data == null) return;
+        final changed = !live;
         live = true;
-        if (revision != data?['revision']) refresh();
-        if (!_disposed) notifyListeners();
+        _scheduleLiveRefresh(revision);
+        if (changed) notifyListeners();
       },
       onError: (_) => ended(),
       onDone: ended,
@@ -249,6 +266,8 @@ class AppState extends ChangeNotifier {
     } on ApiException catch (e) {
       if (session != _session || _disposed) return;
       if (e.status == 401) {
+        await PushNotifications.detach(api);
+        if (session != _session || _disposed) return;
         clear();
         return;
       }
@@ -261,7 +280,12 @@ class AppState extends ChangeNotifier {
       }
     } finally {
       _refreshing = false;
-      if (!_disposed) notifyListeners();
+      if (session == _session && !_disposed) {
+        final pending = _pendingRevision;
+        _pendingRevision = null;
+        if (pending != null && pending != data?['revision']) _scheduleLiveRefresh(pending);
+        notifyListeners();
+      }
     }
   }
 
@@ -298,6 +322,8 @@ class AppState extends ChangeNotifier {
     _session++;
     _poll?.cancel();
     _reconnect?.cancel();
+    _refreshDebounce?.cancel();
+    _pendingRevision = null;
     _events?.cancel();
     _events = null;
     data = null;
@@ -313,6 +339,8 @@ class AppState extends ChangeNotifier {
     _session++;
     _poll?.cancel();
     _reconnect?.cancel();
+    _refreshDebounce?.cancel();
+    _pendingRevision = null;
     _events?.cancel();
     api.dispose();
     super.dispose();

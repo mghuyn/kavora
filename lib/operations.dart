@@ -68,7 +68,9 @@ class _KitchenPageState extends State<KitchenPage> {
                   decoration: const InputDecoration(labelText: 'Số lượng'),
                   validator: (value) {
                     final n = int.tryParse(value ?? '');
-                    return n == null || n < 1 || n > 100 ? 'Nhập số nguyên từ 1 đến 100' : null;
+                    return n == null || n < 1 || n > 100
+                        ? 'Nhập số nguyên từ 1 đến 100'
+                        : null;
                   },
                 ),
                 const SizedBox(height: 12),
@@ -83,11 +85,17 @@ class _KitchenPageState extends State<KitchenPage> {
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(c), child: const Text('Hủy')),
+          TextButton(
+            onPressed: () => Navigator.pop(c),
+            child: const Text('Hủy'),
+          ),
           FilledButton(
             onPressed: () {
               if (form.currentState!.validate()) {
-                Navigator.pop(c, {'quantity': int.parse(quantity), 'note': note.trim()});
+                Navigator.pop(c, {
+                  'quantity': int.parse(quantity),
+                  'note': note.trim(),
+                });
               }
             },
             child: const Text('Lưu'),
@@ -96,7 +104,15 @@ class _KitchenPageState extends State<KitchenPage> {
       ),
     );
     if (data != null && mounted) {
-      await guarded(context, () => s.mutate('item.edit', {'orderId': order['id'], 'itemId': item['id'], 'version': order['version'], ...data}));
+      await guarded(
+        context,
+        () => s.mutate('item.edit', {
+          'orderId': order['id'],
+          'itemId': item['id'],
+          'version': order['version'],
+          ...data,
+        }),
+      );
     }
   }
 
@@ -107,7 +123,16 @@ class _KitchenPageState extends State<KitchenPage> {
       if (reason == null) return;
     }
     if (!mounted) return;
-    await guarded(context, () => s.mutate('item.status', {'orderId': o['id'], 'itemId': item['id'], 'version': o['version'], 'status': next, 'reason': ?reason}));
+    await guarded(
+      context,
+      () => s.mutate('item.status', {
+        'orderId': o['id'],
+        'itemId': item['id'],
+        'version': o['version'],
+        'status': next,
+        'reason': ?reason,
+      }),
+    );
   }
 
   Widget card(Json o) {
@@ -117,15 +142,19 @@ class _KitchenPageState extends State<KitchenPage> {
     );
     final readyToServe = items.any((item) => item['status'] == 'ready');
     final created = DateTime.tryParse(o['createdAt']?.toString() ?? '');
-    final minutes = created == null ? 0 : DateTime.now().difference(created).inMinutes;
+    final minutes = created == null
+        ? 0
+        : DateTime.now().difference(created).inMinutes;
     final elapsed = minutes < 0 ? 0 : minutes;
-    final accent = needsPreparation && created != null && elapsed > 15 ? gold : blue;
+    final accent = needsPreparation && created != null && elapsed > 15
+        ? gold
+        : blue;
     // createdAt is the order timestamp, not the preparation time of each item.
     final badgeText = needsPreparation
         ? (created == null ? 'Đang xử lý' : 'Đơn $elapsed phút')
         : readyToServe
-            ? 'Chờ phục vụ'
-            : 'Đã xử lý';
+        ? 'Chờ phục vụ'
+        : 'Đã xử lý';
     return Panel(
       padding: EdgeInsets.zero,
       child: Column(
@@ -144,14 +173,20 @@ class _KitchenPageState extends State<KitchenPage> {
                         o['tableName'].toString(),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800),
+                        style: const TextStyle(
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                        ),
                       ),
                     ),
                     Tag(badgeText, color: accent),
                   ],
                 ),
                 const SizedBox(height: 6),
-                Text('Đơn ${shortCode(o['id']).toUpperCase()} · ${items.length} dòng món', style: const TextStyle(color: muted, fontSize: 11)),
+                Text(
+                  'Đơn ${shortCode(o['id']).toUpperCase()} · ${items.length} dòng món',
+                  style: const TextStyle(color: muted, fontSize: 11),
+                ),
                 const Divider(height: 25),
                 ...items.map(
                   (item) => Padding(
@@ -166,10 +201,16 @@ class _KitchenPageState extends State<KitchenPage> {
                               width: 31,
                               height: 31,
                               alignment: Alignment.center,
-                              decoration: BoxDecoration(color: const Color(0xFFEEF3EC), borderRadius: BorderRadius.circular(9)),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEEF3EC),
+                                borderRadius: BorderRadius.circular(9),
+                              ),
                               child: Text(
                                 '${item['quantity']}',
-                                style: const TextStyle(fontWeight: FontWeight.w800, color: blue),
+                                style: const TextStyle(
+                                  fontWeight: FontWeight.w800,
+                                  color: blue,
+                                ),
                               ),
                             ),
                             const SizedBox(width: 10),
@@ -177,9 +218,22 @@ class _KitchenPageState extends State<KitchenPage> {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(item['name'].toString(), style: const TextStyle(fontSize: 14, height: 1.35, fontWeight: FontWeight.w700)),
+                                  Text(
+                                    item['name'].toString(),
+                                    style: const TextStyle(
+                                      fontSize: 14,
+                                      height: 1.35,
+                                      fontWeight: FontWeight.w700,
+                                    ),
+                                  ),
                                   const SizedBox(height: 5),
-                                  Text(statuses[item['status']] ?? '', style: TextStyle(color: statusColor(item['status']), fontSize: 11)),
+                                  Text(
+                                    statuses[item['status']] ?? '',
+                                    style: TextStyle(
+                                      color: statusColor(item['status']),
+                                      fontSize: 11,
+                                    ),
+                                  ),
                                 ],
                               ),
                             ),
@@ -189,37 +243,73 @@ class _KitchenPageState extends State<KitchenPage> {
                           Container(
                             margin: const EdgeInsets.only(top: 10),
                             padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(color: const Color(0xFFFFF5E8), borderRadius: BorderRadius.circular(10)),
-                            child: Text(item['note'], style: const TextStyle(fontSize: 12, color: Color(0xFF966128))),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFFFF5E8),
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              item['note'],
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Color(0xFF966128),
+                              ),
+                            ),
                           ),
                         const SizedBox(height: 10),
                         Wrap(
                           spacing: 8,
                           runSpacing: 6,
                           children: [
-                            if (item['status'] == 'pending' && s.can('order')) OutlinedButton(onPressed: s.busy ? null : () => editItem(o, item), child: const Text('Sửa món')),
+                            if (item['status'] == 'pending' && s.can('order'))
+                              OutlinedButton(
+                                onPressed: s.busy
+                                    ? null
+                                    : () => editItem(o, item),
+                                child: const Text('Sửa món'),
+                              ),
                             if (item['status'] == 'pending' && s.can('prepare'))
                               FilledButton.icon(
-                                onPressed: s.busy ? null : () => update(o, item, 'preparing'),
-                                icon: const Icon(Icons.play_arrow_rounded, size: 17),
+                                onPressed: s.busy
+                                    ? null
+                                    : () => update(o, item, 'preparing'),
+                                icon: const Icon(
+                                  Icons.play_arrow_rounded,
+                                  size: 17,
+                                ),
                                 label: const Text('Bắt đầu'),
                               ),
-                            if (item['status'] == 'preparing' && s.can('prepare'))
+                            if (item['status'] == 'preparing' &&
+                                s.can('prepare'))
                               FilledButton.icon(
-                                onPressed: s.busy ? null : () => update(o, item, 'ready'),
+                                onPressed: s.busy
+                                    ? null
+                                    : () => update(o, item, 'ready'),
                                 icon: const Icon(Icons.check_rounded, size: 17),
                                 label: const Text('Món đã xong'),
                               ),
                             if (item['status'] == 'ready' && s.can('serve'))
                               FilledButton.icon(
-                                onPressed: s.busy ? null : () => update(o, item, 'served'),
-                                icon: const Icon(Icons.room_service_outlined, size: 17),
+                                onPressed: s.busy
+                                    ? null
+                                    : () => update(o, item, 'served'),
+                                icon: const Icon(
+                                  Icons.room_service_outlined,
+                                  size: 17,
+                                ),
                                 label: const Text('Đã giao khách'),
                               ),
                             if (item['status'] == 'pending' && s.can('cancel'))
                               TextButton(
-                                onPressed: s.busy ? null : () => update(o, item, 'cancelled'),
-                                child: const Text('Hủy món', style: TextStyle(color: Colors.red, fontSize: 12)),
+                                onPressed: s.busy
+                                    ? null
+                                    : () => update(o, item, 'cancelled'),
+                                child: const Text(
+                                  'Hủy món',
+                                  style: TextStyle(
+                                    color: Colors.red,
+                                    fontSize: 12,
+                                  ),
+                                ),
                               ),
                           ],
                         ),
@@ -239,9 +329,11 @@ class _KitchenPageState extends State<KitchenPage> {
   Widget build(BuildContext context) {
     final all = s.rows('orders');
     final orders = all.where((o) => visibleItems(o, filter).isNotEmpty).toList()
-      ..sort((a, b) => filter == 'history'
-          ? b['createdAt'].toString().compareTo(a['createdAt'].toString())
-          : a['createdAt'].toString().compareTo(b['createdAt'].toString()));
+      ..sort(
+        (a, b) => filter == 'history'
+            ? b['createdAt'].toString().compareTo(a['createdAt'].toString())
+            : a['createdAt'].toString().compareTo(b['createdAt'].toString()),
+      );
     int count(String status) =>
         all.where((o) => visibleItems(o, status).isNotEmpty).length;
     return Column(
@@ -260,7 +352,13 @@ class _KitchenPageState extends State<KitchenPage> {
                 scrollDirection: Axis.horizontal,
                 child: Row(
                   children: [
-                    for (final v in ['all', 'pending', 'preparing', 'ready', 'history'])
+                    for (final v in [
+                      'all',
+                      'pending',
+                      'preparing',
+                      'ready',
+                      'history',
+                    ])
                       FilterPill(
                         filterLabel(v),
                         count: count(v),
@@ -287,14 +385,18 @@ class _KitchenPageState extends State<KitchenPage> {
                 children: [
                   if (orders.isEmpty)
                     EmptyContent(
-                      filter == 'history' ? 'Chưa có món đã xử lý' : 'Không có món cần xử lý',
+                      filter == 'history'
+                          ? 'Chưa có món đã xử lý'
+                          : 'Không có món cần xử lý',
                       '',
                       icon: Icons.soup_kitchen_outlined,
                     ),
                   Wrap(
                     spacing: 16,
                     runSpacing: 16,
-                    children: orders.map((o) => SizedBox(width: width, child: card(o))).toList(),
+                    children: orders
+                        .map((o) => SizedBox(width: width, child: card(o)))
+                        .toList(),
                   ),
                 ],
               );
@@ -312,7 +414,10 @@ Future<void> showPayment(BuildContext context, AppState s, Json order) async {
     builder: (_) => PaymentDialog(state: s, order: order),
   );
   if (invoice != null && context.mounted) {
-    await receipt.showInvoiceReceipt(context, {...invoice, 'cashierName': s.user['name']?.toString() ?? ''}, shopName: s.data?['shop']?['name']?.toString() ?? 'KAVORA');
+    await receipt.showInvoiceReceipt(context, {
+      ...invoice,
+      'cashierName': s.user['name']?.toString() ?? '',
+    }, shopName: s.data?['shop']?['name']?.toString() ?? 'KAVORA');
   }
 }
 
@@ -327,15 +432,25 @@ class PaymentDialog extends StatefulWidget {
 class _PaymentDialogState extends State<PaymentDialog> {
   final discount = TextEditingController(text: '0');
   final reason = TextEditingController();
-  late final received = TextEditingController(text: '${widget.order['subtotal']}');
+  late final received = TextEditingController(
+    text: '${widget.order['subtotal']}',
+  );
   String method = 'cash';
   String? customerId, voucherCode;
   String gateway = 'qr';
-  bool get liveBankTransfer => widget.state.data?['paymentMode'] == 'sepay_live';
+  bool get liveBankTransfer =>
+      widget.state.data?['paymentMode'] == 'sepay_live';
   List<Json> get memberVouchers {
-    final customers = widget.state.rows('customers').where((c) => c['id'] == customerId);
+    final customers = widget.state
+        .rows('customers')
+        .where((c) => c['id'] == customerId);
     final memberId = customers.isEmpty ? null : customers.first['memberId'];
-    return memberId == null ? [] : widget.state.rows('vouchers').where((v) => v['memberId'] == memberId).toList();
+    return memberId == null
+        ? []
+        : widget.state
+              .rows('vouchers')
+              .where((v) => v['memberId'] == memberId)
+              .toList();
   }
 
   int get voucherAmount {
@@ -345,7 +460,10 @@ class _PaymentDialogState extends State<PaymentDialog> {
 
   bool confirmed = false, busy = false;
   Json? qr;
-  int get due => (widget.order['subtotal'] as int) - (int.tryParse(discount.text) ?? 0) - voucherAmount;
+  int get due =>
+      (widget.order['subtotal'] as int) -
+      (int.tryParse(discount.text) ?? 0) -
+      voucherAmount;
   @override
   void dispose() {
     discount.dispose();
@@ -413,7 +531,9 @@ class _PaymentDialogState extends State<PaymentDialog> {
               DropdownButtonFormField<String>(
                 initialValue: customerId,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Khách hàng (tùy chọn)'),
+                decoration: const InputDecoration(
+                  labelText: 'Khách hàng (tùy chọn)',
+                ),
                 items: [
                   const DropdownMenuItem(value: '', child: Text('Khách lẻ')),
                   ...widget.state
@@ -422,7 +542,10 @@ class _PaymentDialogState extends State<PaymentDialog> {
                       .map(
                         (c) => DropdownMenuItem<String>(
                           value: c['id'] as String,
-                          child: Text('${c['name']} · ${c['phone']}', overflow: TextOverflow.ellipsis),
+                          child: Text(
+                            '${c['name']} · ${c['phone']}',
+                            overflow: TextOverflow.ellipsis,
+                          ),
                         ),
                       ),
                 ],
@@ -439,10 +562,20 @@ class _PaymentDialogState extends State<PaymentDialog> {
                 key: ValueKey(customerId),
                 initialValue: voucherCode,
                 isExpanded: true,
-                decoration: const InputDecoration(labelText: 'Voucher thành viên'),
+                decoration: const InputDecoration(
+                  labelText: 'Voucher thành viên',
+                ),
                 items: [
-                  const DropdownMenuItem(value: '', child: Text('Không dùng voucher')),
-                  ...memberVouchers.map((v) => DropdownMenuItem(value: v['code'] as String, child: Text('${v['code']} · ${money(v['amount'])}'))),
+                  const DropdownMenuItem(
+                    value: '',
+                    child: Text('Không dùng voucher'),
+                  ),
+                  ...memberVouchers.map(
+                    (v) => DropdownMenuItem(
+                      value: v['code'] as String,
+                      child: Text('${v['code']} · ${money(v['amount'])}'),
+                    ),
+                  ),
                 ],
                 onChanged: (value) => setState(() {
                   voucherCode = value == '' ? null : value;
@@ -451,7 +584,10 @@ class _PaymentDialogState extends State<PaymentDialog> {
               ),
               const SizedBox(height: 14),
             ],
-            Text('Tạm tính ${money(widget.order['subtotal'])}', style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700)),
+            Text(
+              'Tạm tính ${money(widget.order['subtotal'])}',
+              style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w700),
+            ),
             const SizedBox(height: 16),
             if (widget.state.can('discount')) ...[
               TextField(
@@ -479,7 +615,11 @@ class _PaymentDialogState extends State<PaymentDialog> {
                     fit: BoxFit.scaleDown,
                     child: Text(
                       money(due),
-                      style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 24, color: blue),
+                      style: const TextStyle(
+                        fontWeight: FontWeight.w800,
+                        fontSize: 24,
+                        color: blue,
+                      ),
                     ),
                   ),
                 ),
@@ -492,8 +632,17 @@ class _PaymentDialogState extends State<PaymentDialog> {
               children: [
                 for (final option in <(String, String, IconData)>[
                   ('cash', 'Tiền mặt', Icons.payments_outlined),
-                  ('qr_auto', liveBankTransfer ? 'QR ngân hàng' : 'QR tự động · Demo', Icons.qr_code_2_rounded),
-                  if (!liveBankTransfer) ('bank_transfer', 'Chuyển khoản thủ công', Icons.account_balance_outlined),
+                  (
+                    'qr_auto',
+                    liveBankTransfer ? 'QR ngân hàng' : 'QR tự động · Demo',
+                    Icons.qr_code_2_rounded,
+                  ),
+                  if (!liveBankTransfer)
+                    (
+                      'bank_transfer',
+                      'Chuyển khoản thủ công',
+                      Icons.account_balance_outlined,
+                    ),
                 ])
                   ChoiceChip(
                     label: Text(option.$2),
@@ -514,23 +663,52 @@ class _PaymentDialogState extends State<PaymentDialog> {
                 controller: received,
                 keyboardType: TextInputType.number,
                 onChanged: (_) => setState(() {}),
-                decoration: const InputDecoration(labelText: 'Tiền khách đưa (VNĐ)'),
+                decoration: const InputDecoration(
+                  labelText: 'Tiền khách đưa (VNĐ)',
+                ),
               ),
               const SizedBox(height: 10),
-              Text('Tiền trả lại: ${money((int.tryParse(received.text) ?? 0) - due)}', style: const TextStyle(color: muted)),
+              Text(
+                'Tiền trả lại: ${money((int.tryParse(received.text) ?? 0) - due)}',
+                style: const TextStyle(color: muted),
+              ),
             ] else if (method == 'qr_auto') ...[
               DropdownButtonFormField<String>(
                 initialValue: gateway,
                 isExpanded: true,
                 decoration: const InputDecoration(labelText: 'Kênh thanh toán'),
                 items: [
-                  DropdownMenuItem(value: 'qr', child: Text(liveBankTransfer ? 'Chuyển khoản VietQR · SePay' : 'QR thử nghiệm')),
-                  if (widget.state.data?['gateways']?['momo'] == true) const DropdownMenuItem(value: 'momo', child: Text('MoMo · đối tác')),
-                  if (widget.state.data?['gateways']?['vnpay'] == true) const DropdownMenuItem(value: 'vnpay', child: Text('VNPay · đối tác')),
+                  DropdownMenuItem(
+                    value: 'qr',
+                    child: Text(
+                      liveBankTransfer
+                          ? 'Chuyển khoản VietQR · SePay'
+                          : 'QR thử nghiệm',
+                    ),
+                  ),
+                  if (widget.state.data?['gateways']?['momo'] == true)
+                    const DropdownMenuItem(
+                      value: 'momo',
+                      child: Text('MoMo · đối tác'),
+                    ),
+                  if (widget.state.data?['gateways']?['vnpay'] == true)
+                    const DropdownMenuItem(
+                      value: 'vnpay',
+                      child: Text('VNPay · đối tác'),
+                    ),
                   if (!liveBankTransfer) ...const [
-                    DropdownMenuItem(value: 'momo_demo', child: Text('MoMo · giả lập')),
-                    DropdownMenuItem(value: 'zalopay_demo', child: Text('ZaloPay · giả lập')),
-                    DropdownMenuItem(value: 'vnpay_demo', child: Text('VNPay · giả lập')),
+                    DropdownMenuItem(
+                      value: 'momo_demo',
+                      child: Text('MoMo · giả lập'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'zalopay_demo',
+                      child: Text('ZaloPay · giả lập'),
+                    ),
+                    DropdownMenuItem(
+                      value: 'vnpay_demo',
+                      child: Text('VNPay · giả lập'),
+                    ),
                   ],
                 ],
                 onChanged: (value) => setState(() => gateway = value ?? 'qr'),
@@ -557,20 +735,38 @@ class _PaymentDialogState extends State<PaymentDialog> {
                           ),
                         );
                         if (result != null && mounted) {
-                          setState(() => qr = Map<String, dynamic>.from(result));
+                          setState(
+                            () => qr = Map<String, dynamic>.from(result),
+                          );
                         }
                       },
                 icon: const Icon(Icons.qr_code),
                 label: const Text('Hiện mã QR ngân hàng'),
               ),
-              if (qr != null) Center(child: Image.network(qr!['url'], width: 240, errorBuilder: (_, _, _) => const Text('Không tải được ảnh QR.'))),
+              if (qr != null)
+                Center(
+                  child: Image.network(
+                    qr!['url'],
+                    width: 240,
+                    errorBuilder: (_, _, _) =>
+                        const Text('Không tải được ảnh QR.'),
+                  ),
+                ),
               const SizedBox(height: 10),
-              const Text('Kiểm tra tài khoản ngân hàng trước khi xác nhận. Mã QR không tự xác minh giao dịch.', style: TextStyle(color: muted, fontSize: 12)),
+              const Text(
+                'Kiểm tra tài khoản ngân hàng trước khi xác nhận. Mã QR không tự xác minh giao dịch.',
+                style: TextStyle(color: muted, fontSize: 12),
+              ),
               CheckboxListTile(
                 contentPadding: EdgeInsets.zero,
                 value: confirmed,
-                onChanged: busy ? null : (v) => setState(() => confirmed = v ?? false),
-                title: const Text('Đã nhận đủ tiền chuyển khoản', style: TextStyle(fontSize: 13)),
+                onChanged: busy
+                    ? null
+                    : (v) => setState(() => confirmed = v ?? false),
+                title: const Text(
+                  'Đã nhận đủ tiền chuyển khoản',
+                  style: TextStyle(fontSize: 13),
+                ),
               ),
             ],
           ],
@@ -578,9 +774,14 @@ class _PaymentDialogState extends State<PaymentDialog> {
       ),
     ),
     actions: [
-      TextButton(onPressed: busy ? null : () => Navigator.pop(context), child: const Text('Quay lại')),
+      TextButton(
+        onPressed: busy ? null : () => Navigator.pop(context),
+        child: const Text('Quay lại'),
+      ),
       FilledButton(
-        onPressed: busy || (method == 'bank_transfer' && !confirmed) ? null : pay,
+        onPressed: busy || (method == 'bank_transfer' && !confirmed)
+            ? null
+            : pay,
         child: Text(
           busy
               ? 'Đang xử lý…'
@@ -601,8 +802,12 @@ class InvoicePage extends StatefulWidget {
 }
 
 class _InvoicePageState extends State<InvoicePage> {
-  late final from = TextEditingController(text: DateFormat('yyyy-MM-dd').format(DateTime.now()));
-  late final to = TextEditingController(text: DateFormat('yyyy-MM-dd').format(DateTime.now()));
+  late final from = TextEditingController(
+    text: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+  );
+  late final to = TextEditingController(
+    text: DateFormat('yyyy-MM-dd').format(DateTime.now()),
+  );
   List<Json> invoices = [];
   String search = '';
   String? error;
@@ -623,10 +828,14 @@ class _InvoicePageState extends State<InvoicePage> {
   Future<void> load() async {
     setState(() => loading = true);
     try {
-      final data = await widget.state.api.request('/api/invoices?from=${from.text}&to=${to.text}');
+      final data = await widget.state.api.request(
+        '/api/invoices?from=${from.text}&to=${to.text}',
+      );
       if (mounted) {
         setState(() {
-          invoices = (data as List).map((x) => Map<String, dynamic>.from(x)).toList();
+          invoices = (data as List)
+              .map((x) => Map<String, dynamic>.from(x))
+              .toList();
           error = null;
         });
       }
@@ -639,7 +848,12 @@ class _InvoicePageState extends State<InvoicePage> {
 
   Future<void> chooseDate(TextEditingController controller) async {
     final initial = DateTime.tryParse(controller.text) ?? DateTime.now();
-    final picked = await showDatePicker(context: context, initialDate: initial, firstDate: DateTime(2020), lastDate: DateTime(2100));
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initial,
+      firstDate: DateTime(2020),
+      lastDate: DateTime(2100),
+    );
     if (picked != null && mounted) {
       setState(() => controller.text = DateFormat('yyyy-MM-dd').format(picked));
       await load();
@@ -648,15 +862,28 @@ class _InvoicePageState extends State<InvoicePage> {
 
   @override
   Widget build(BuildContext context) {
-    final filtered = invoices.where((i) => '${i['number']} ${i['tableName']}'.toLowerCase().contains(search.toLowerCase())).toList();
-    final total = invoices.fold<num>(0, (sum, i) => sum + ((i['total'] as num?) ?? 0));
+    final filtered = invoices
+        .where(
+          (i) => '${i['number']} ${i['tableName']}'.toLowerCase().contains(
+            search.toLowerCase(),
+          ),
+        )
+        .toList();
+    final total = invoices.fold<num>(
+      0,
+      (sum, i) => sum + ((i['total'] as num?) ?? 0),
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         SectionHeading(
           'Hóa đơn',
           '',
-          action: IconButton.outlined(tooltip: 'Làm mới', onPressed: loading ? null : load, icon: const Icon(Icons.refresh_rounded)),
+          action: IconButton.outlined(
+            tooltip: 'Làm mới',
+            onPressed: loading ? null : load,
+            icon: const Icon(Icons.refresh_rounded),
+          ),
         ),
         Expanded(
           child: ListView(
@@ -669,7 +896,22 @@ class _InvoicePageState extends State<InvoicePage> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    SummaryStrip(items: [('Hóa đơn trong kỳ', '${invoices.length}', Icons.receipt_long_outlined, blue), ('Tổng giá trị', money(total), Icons.payments_outlined, gold)]),
+                    SummaryStrip(
+                      items: [
+                        (
+                          'Hóa đơn trong kỳ',
+                          '${invoices.length}',
+                          Icons.receipt_long_outlined,
+                          blue,
+                        ),
+                        (
+                          'Tổng giá trị',
+                          money(total),
+                          Icons.payments_outlined,
+                          gold,
+                        ),
+                      ],
+                    ),
                     const SizedBox(height: 18),
                     Wrap(
                       spacing: 10,
@@ -681,7 +923,13 @@ class _InvoicePageState extends State<InvoicePage> {
                             controller: from,
                             readOnly: true,
                             onTap: () => chooseDate(from),
-                            decoration: const InputDecoration(labelText: 'Từ ngày', suffixIcon: Icon(Icons.calendar_today_outlined, size: 18)),
+                            decoration: const InputDecoration(
+                              labelText: 'Từ ngày',
+                              suffixIcon: Icon(
+                                Icons.calendar_today_outlined,
+                                size: 18,
+                              ),
+                            ),
                           ),
                         ),
                         SizedBox(
@@ -690,17 +938,30 @@ class _InvoicePageState extends State<InvoicePage> {
                             controller: to,
                             readOnly: true,
                             onTap: () => chooseDate(to),
-                            decoration: const InputDecoration(labelText: 'Đến ngày', suffixIcon: Icon(Icons.calendar_today_outlined, size: 18)),
+                            decoration: const InputDecoration(
+                              labelText: 'Đến ngày',
+                              suffixIcon: Icon(
+                                Icons.calendar_today_outlined,
+                                size: 18,
+                              ),
+                            ),
                           ),
                         ),
-                        FilledButton.icon(onPressed: loading ? null : load, icon: const Icon(Icons.search_rounded, size: 18), label: const Text('Tra cứu')),
+                        FilledButton.icon(
+                          onPressed: loading ? null : load,
+                          icon: const Icon(Icons.search_rounded, size: 18),
+                          label: const Text('Tra cứu'),
+                        ),
                       ],
                     ),
                     const SizedBox(height: 14),
                     TextFormField(
                       initialValue: search,
                       onChanged: (v) => setState(() => search = v),
-                      decoration: const InputDecoration(hintText: 'Tìm theo mã hóa đơn hoặc bàn', prefixIcon: Icon(Icons.search_rounded)),
+                      decoration: const InputDecoration(
+                        hintText: 'Tìm theo mã hóa đơn hoặc bàn',
+                        prefixIcon: Icon(Icons.search_rounded),
+                      ),
                     ),
                     const SizedBox(height: 18),
                   ],
@@ -710,19 +971,34 @@ class _InvoicePageState extends State<InvoicePage> {
               if (error != null)
                 Padding(
                   padding: const EdgeInsets.only(bottom: 12),
-                  child: Text(error!, style: const TextStyle(color: Colors.red)),
+                  child: Text(
+                    error!,
+                    style: const TextStyle(color: Colors.red),
+                  ),
                 ),
               if (loading) const LinearProgressIndicator(minHeight: 2),
               if (!loading && error == null && filtered.isEmpty)
-                const EmptyContent('Chưa có hóa đơn phù hợp', 'Thử chọn khoảng ngày khác hoặc từ khóa khác.', icon: Icons.receipt_long_outlined),
+                const EmptyContent(
+                  'Chưa có hóa đơn phù hợp',
+                  'Thử chọn khoảng ngày khác hoặc từ khóa khác.',
+                  icon: Icons.receipt_long_outlined,
+                ),
               ...filtered.map((i) {
-                final date = DateTime.tryParse(i['createdAt']?.toString() ?? '');
+                final date = DateTime.tryParse(
+                  i['createdAt']?.toString() ?? '',
+                );
                 return Padding(
                   padding: const EdgeInsets.only(bottom: 12),
                   child: Panel(
                     padding: EdgeInsets.zero,
                     child: InkWell(
-                      onTap: () => receipt.showInvoiceReceipt(context, i, shopName: widget.state.data?['shop']?['name']?.toString() ?? 'KAVORA'),
+                      onTap: () => receipt.showInvoiceReceipt(
+                        context,
+                        i,
+                        shopName:
+                            widget.state.data?['shop']?['name']?.toString() ??
+                            'KAVORA',
+                      ),
                       child: Padding(
                         padding: const EdgeInsets.all(18),
                         child: Column(
@@ -732,24 +1008,45 @@ class _InvoicePageState extends State<InvoicePage> {
                               children: [
                                 Container(
                                   padding: const EdgeInsets.all(11),
-                                  decoration: BoxDecoration(color: const Color(0xFFEAF2EB), borderRadius: BorderRadius.circular(13)),
-                                  child: const Icon(Icons.receipt_long_outlined, color: blue, size: 22),
+                                  decoration: BoxDecoration(
+                                    color: const Color(0xFFEAF2EB),
+                                    borderRadius: BorderRadius.circular(13),
+                                  ),
+                                  child: const Icon(
+                                    Icons.receipt_long_outlined,
+                                    color: blue,
+                                    size: 22,
+                                  ),
                                 ),
                                 const SizedBox(width: 13),
                                 Expanded(
                                   child: Column(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
-                                      Text(i['number']?.toString() ?? '', style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800)),
+                                      Text(
+                                        i['number']?.toString() ?? '',
+                                        style: const TextStyle(
+                                          fontSize: 16,
+                                          fontWeight: FontWeight.w800,
+                                        ),
+                                      ),
                                       const SizedBox(height: 4),
                                       Text(
                                         '${i['tableName']} · ${date == null ? '' : DateFormat('dd/MM · HH:mm').format(date.toLocal())}',
-                                        style: const TextStyle(color: muted, fontSize: 11),
+                                        style: const TextStyle(
+                                          color: muted,
+                                          fontSize: 11,
+                                        ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                const Icon(Icons.chevron_right_rounded, color: muted, size: 21),
+                                const Icon(
+                                  Icons.chevron_right_rounded,
+                                  color: muted,
+                                  size: 21,
+                                ),
                               ],
                             ),
                             const SizedBox(height: 15),
@@ -760,13 +1057,21 @@ class _InvoicePageState extends State<InvoicePage> {
                                     'Thu ngân: ${i['cashierName'] ?? i['userId']}',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(fontSize: 11, color: muted),
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      color: muted,
+                                    ),
                                   ),
                                 ),
                                 const SizedBox(width: 12),
                                 Text(
                                   money(i['total']),
-                                  style: const TextStyle(fontSize: 20, fontWeight: FontWeight.w800, color: blue, letterSpacing: -.5),
+                                  style: const TextStyle(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w800,
+                                    color: blue,
+                                    letterSpacing: -.5,
+                                  ),
                                 ),
                               ],
                             ),

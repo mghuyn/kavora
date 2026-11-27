@@ -1,3 +1,4 @@
+import { withBusinessPush } from "./business-push.js";
 import { voucherQuote } from "./loyalty-service.js";
 import { mountChatRoutes } from "./chat-routes.js";
 import { GatewayService } from "./gateway-service.js";
@@ -33,6 +34,7 @@ import {
   mountIntegrationWebhook,
 } from "./integration-routes.js";
 export function createApp(store, realtime, env = process.env, fetcher = fetch) {
+  store = withBusinessPush(store, realtime);
   const secret = env.JWT_SECRET;
   if (!secret || secret.length < 32)
     throw Error("JWT_SECRET cần ít nhất 32 ký tự.");

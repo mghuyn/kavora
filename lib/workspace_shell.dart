@@ -37,21 +37,21 @@ class Workspace extends StatefulWidget {
 
 class _WorkspaceState extends State<Workspace> {
   String selected = '';
-  int handledChatPush = 0;
+  int handledPush = 0;
 
   @override
   void initState() {
     super.initState();
-    PushNotifications.openChat.addListener(_onChatPush);
+    PushNotifications.openPage.addListener(_onPush);
   }
 
-  void _onChatPush() {
+  void _onPush() {
     if (mounted) setState(() {});
   }
 
   @override
   void dispose() {
-    PushNotifications.openChat.removeListener(_onChatPush);
+    PushNotifications.openPage.removeListener(_onPush);
     super.dispose();
   }
 
@@ -391,10 +391,16 @@ class _WorkspaceState extends State<Workspace> {
       return const Scaffold(body: Center(child: Text('Tài khoản chưa có quyền truy cập.')));
     }
 
-    // Bấm thông báo chat ở nền sẽ mở đúng gian hàng sau khi đăng nhập.
-    if (widget.state.can('chat') && widget.state.data?['shop']?['id'] == PushNotifications.openChatShopId && PushNotifications.openChat.value > handledChatPush) {
-      handledChatPush = PushNotifications.openChat.value;
-      selected = 'chat';
+    // Only open an authorized section belonging to the current shop.
+    if (PushNotifications.openPage.value > handledPush) {
+      handledPush = PushNotifications.openPage.value;
+      final target = PushNotifications.targetPage;
+      if (widget.state.data?['shop']?['id'] == PushNotifications.openShopId &&
+          items.any((item) => item.key == target)) {
+        selected = target!;
+      }
+      PushNotifications.targetPage = null;
+      PushNotifications.openShopId = null;
     }
     if (!items.any((item) => item.key == selected)) {
       selected = items.any((item) => item.key == 'pos') ? 'pos' : items.first.key;

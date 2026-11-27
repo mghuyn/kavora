@@ -31,6 +31,10 @@ export const models = [
       type: "text",
       passwordHash: "text",
       ownerId: "text",
+      logoUrl: "text",
+      bannerUrl: "text",
+      brandColor: "text",
+      description: "text",
       active: "bit",
       tokenVersion: "int",
       createdAt: "datetime",
@@ -471,6 +475,16 @@ export class SqlStore {
       );
     }
 
+    const branding = await pool.request().query(
+      "SELECT COL_LENGTH(N'ungdung.GianHang',N'DuongDanLogo') AS logo, " +
+      "COL_LENGTH(N'ungdung.GianHang',N'DuongDanBanner') AS banner, " +
+      "COL_LENGTH(N'ungdung.GianHang',N'MauChuDao') AS color, " +
+      "COL_LENGTH(N'ungdung.GianHang',N'MoTa') AS description"
+    );
+    if (Object.values(branding.recordset[0]).some((value) => value == null)) {
+      await pool.close();
+      throw new Error("Chạy database/05_Shop_Profile.sql trong SSMS trước khi khởi động backend.");
+    }
     return new SqlStore(pool);
   }
 

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { pushPayload } from "./push-payload.js";
 import { AppError, requirePermission } from "./security.js";
 
 function pageSize(value) {
@@ -43,11 +44,8 @@ async function sendChatPush(store, realtime, message) {
       const batch = tokens.slice(start, start + 500);
       const response = await getMessaging(realtime.app).sendEachForMulticast({
         tokens: batch,
-        notification: {
-          title: `${message.senderName} · KAVORA`,
-          body: message.body,
-        },
-        data: { type: "shop_chat", shopId: message.shopId },
+        ...pushPayload({ type: "shop_chat", shopId: message.shopId,
+          title: `Chat — ${message.senderName}`, body: message.body, eventId: message.id }),
       });
       response.responses.forEach((result, index) => {
         const code = result.error?.code;

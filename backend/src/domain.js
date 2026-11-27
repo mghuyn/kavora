@@ -835,6 +835,10 @@ export function view(s, user) {
           type: s.shops[0].type,
           active: s.shops[0].active,
           ownerId: s.shops[0].ownerId,
+          logoUrl: s.shops[0].logoUrl ?? "",
+          bannerUrl: s.shops[0].bannerUrl ?? "",
+          description: s.shops[0].description ?? "",
+          brandColor: s.shops[0].brandColor ?? "#28634F",
         }
       : null,
     user: publicUser(user),
