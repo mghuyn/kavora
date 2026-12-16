@@ -19,7 +19,40 @@ class _ChatPageState extends State<ChatPage> {
   final input = TextEditingController();
   final scroll = ScrollController();
   final List<Json> messages = [];
-  Timer? refreshTimer;
+  Timer? refreshTimer, chatReconnect;
+  StreamSubscription<int>? chatEvents;
+  bool cloudChat = false;
+
+  void _connectChat() {
+    if (!mounted || !cloudChat || chatEvents != null) return;
+    chatReconnect?.cancel();
+    void ended() {
+      chatEvents?.cancel();
+      chatEvents = null;
+      if (mounted && cloudChat) {
+        chatReconnect?.cancel();
+        chatReconnect = Timer(const Duration(seconds: 3), _connectChat);
+      }
+    }
+    chatEvents = widget.state.api.events(path: '/api/chat/events').listen(
+      (_) => unawaited(_loadLatest()),
+      onError: (Object _) => ended(),
+      onDone: ended,
+      cancelOnError: true,
+    );
+  }
+
+  void _setChatMode(bool enabled) {
+    if (cloudChat == enabled) return;
+    cloudChat = enabled;
+    if (enabled) {
+      _connectChat();
+    } else {
+      chatReconnect?.cancel();
+      chatEvents?.cancel();
+      chatEvents = null;
+    }
+  }
   String? error, nextCursor, revision;
   bool sending = false, loadingLatest = false, loadingOlder = false, hasMore = false;
   bool refreshQueued = false;
@@ -79,6 +112,7 @@ class _ChatPageState extends State<ChatPage> {
       final response = Map<String, dynamic>.from(await widget.state.api.request(_url()) as Map);
       if (!mounted) return;
       final incoming = _rows(response['messages']);
+      _setChatMode(response['chatMode'] == 'firebase');
       setState(() {
         if (firstLoad) {
           messages
@@ -235,6 +269,9 @@ class _ChatPageState extends State<ChatPage> {
 
   @override
   void dispose() {
+    cloudChat = false;
+    chatReconnect?.cancel();
+    chatEvents?.cancel();
     refreshTimer?.cancel();
     widget.state.removeListener(_stateChanged);
     input.dispose();

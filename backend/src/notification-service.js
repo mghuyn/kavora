@@ -98,6 +98,8 @@ export class NotificationService {
   }
 
   async drain() {
+    // SQL does not persist this legacy demo queue. FCM is a separate service.
+    if (this.store.supportsNotificationQueue === false) return;
     while (true) {
       const job = await this.store.transact((state) => {
         const row = state.notifications?.find(

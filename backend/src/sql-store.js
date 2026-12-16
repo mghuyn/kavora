@@ -1,4 +1,5 @@
 import sql from "mssql";
+import { attachDetails } from "./state-joins.js";
 import { emptyState } from "./data.js";
 import { AppError } from "./security.js";
 import { sqlTable, sqlColumn } from "./sql-names.js";
@@ -398,27 +399,14 @@ function buildState(recordsets) {
   });
 
   state.revision = recordsets[models.length]?.[0]?.revision ?? 0;
-  state.orders = state.orders.map((order) => ({
-    ...order,
-    items: state.orderItems
-      .filter((item) => item.orderId === order.id)
-      .map(({ orderId, shopId, ...item }) => item),
-  }));
-  state.invoices = state.invoices.map((invoice) => ({
-    ...invoice,
-    items: state.invoiceItems
-      .filter((item) => item.invoiceId === invoice.id)
-      .map(({ invoiceId, shopId, id, ...item }) => ({
-        ...item,
-        id: id.slice(invoice.id.length + 1),
-      })),
-  }));
-  state.stockDocs = state.stockDocs.map((document) => ({
-    ...document,
-    items: state.stockDocItems
-      .filter((item) => item.docId === document.id)
-      .map(({ docId, shopId, ...item }) => item),
-  }));
+  state.orders = attachDetails(state.orders, state.orderItems, "orderId",
+    ({ orderId, shopId, ...item }) => item);
+  state.invoices = attachDetails(state.invoices, state.invoiceItems, "invoiceId",
+    ({ invoiceId, shopId, id, ...item }, invoice) => ({
+      ...item, id: id.slice(invoice.id.length + 1),
+    }));
+  state.stockDocs = attachDetails(state.stockDocs, state.stockDocItems, "docId",
+    ({ docId, shopId, ...item }) => item);
 
   delete state.orderItems;
   delete state.invoiceItems;
@@ -490,6 +478,8 @@ export class SqlStore {
 
   constructor(pool) {
     this.pool = pool;
+    // The SQL model has no legacy Telegram/Google Chat demo notification table.
+    this.supportsNotificationQueue = false;
   }
 
   // Chat không cần nạp toàn bộ dữ liệu quán. Đọc trực tiếp giúp màn nhắn tin nhẹ hơn.

@@ -1,0 +1,36 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { MemoryStore } from '../src/store.js';
+import { sampleState } from '../src/data.js';
+import { createApp } from '../src/app.js';
+import { signToken, verifyShopToken } from '../src/security.js';
+import { shopImagePrefix } from '../src/onboarding.js';
+
+test('owner can upload brand image, save brand and get valid shop token', async t => {
+  const dir = await mkdtemp(join(tmpdir(), 'kavora-brand-'));
+  const state = sampleState(), store = new MemoryStore(state);
+  const owner = state.users.find(u => u.id === state.shops[0].ownerId);
+  const cashier = state.users.find(u => u.role === 'cashier');
+  const secret = 'test-secret'.repeat(4);
+  const app = createApp(store, {mode:'local', notify() {}}, {JWT_SECRET:secret,UPLOAD_DIR:dir});
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(async () => { server.closeAllConnections(); await new Promise(resolve => server.close(resolve)); await rm(dir,{recursive:true,force:true}); });
+  const base = `http://127.0.0.1:${server.address().port}`;
+  const request = (path,user,body) => fetch(base+path,{method:'POST',headers:{Authorization:`Bearer ${signToken(user,secret)}`,'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const image = {scope:'shop',mimeType:'image/png',data:'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aNioAAAAASUVORK5CYII='};
+  assert.equal((await request('/api/uploads/images',cashier,image)).status,403);
+  const upload = await request('/api/uploads/images',owner,image);
+  assert.equal(upload.status,201);
+  const {path} = await upload.json();
+  assert.ok(path.startsWith('/media/'+shopImagePrefix(owner.shopId)));
+  const res = await request('/api/shops/current',owner,{name:'Kavora test',type:'cafe',brandColor:'#66519A',logoUrl:path});
+  assert.equal(res.status,200);
+  const result=await res.json();
+  assert.equal(result.shop.logoUrl,path);
+  assert.equal(verifyShopToken(result.shopToken,secret).ver,0);
+  assert.equal((await store.read()).shops[0].brandColor,'#66519A');
+});

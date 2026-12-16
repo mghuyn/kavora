@@ -1,13 +1,4 @@
-﻿/*
-  KAVORA - SQL SERVER, MOT FILE KHOI TAO + DU LIEU DEMO.
-  Nguon: beanflow/database/BeanFlow.sql trong file nguoi dung cung cap.
-  Bao gom: schema, bang, khoa, chi muc, du lieu demo, view, trigger, procedure.
-  Chi chay cho database Kavora chua co cac bang schema ungdung.
-  KHONG DROP DATABASE, KHONG DROP TABLE, KHONG BACKUP/RESTORE.
-  Ma truy cap gian hang mau: KAVORA.
-  Mat khau demo duoc giu nguyen theo hash goc: BeanFlow@123.
-  Can doi mat khau truoc khi trien khai thuc te.
-*/
+﻿
 /*
  
 

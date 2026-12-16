@@ -7,6 +7,9 @@ export class Realtime extends EventEmitter {
     this.store = store;
     this.env = env;
     this.requestedFirebase = env.FIREBASE_ENABLED === "true";
+    // A second independent SQL install may share chat/FCM, but must not
+    // overwrite the primary shop's business snapshots on Firebase.
+    this.businessSync = env.FIREBASE_BUSINESS_SYNC !== "false";
 
     this.mode = this.requestedFirebase ? "firebase_starting" : "local";
 
@@ -79,10 +82,12 @@ export class Realtime extends EventEmitter {
         this.lastError = "Firebase listener gặp lỗi.";
       };
 
-      this.ref.on("child_added", changed, failed);
-      this.ref.on("child_changed", changed, failed);
+      if (this.businessSync) {
+        this.ref.on("child_added", changed, failed);
+        this.ref.on("child_changed", changed, failed);
+      }
 
-      this.needsSnapshot = true;
+      this.needsSnapshot = this.businessSync;
       this.mode = "firebase";
       this.lastError = null;
     } catch (error) {
@@ -128,9 +133,9 @@ export class Realtime extends EventEmitter {
 
       // Firebase được bật nhưng lỗi cấu hình:
       // giữ outbox để có thể đồng bộ bù sau khi sửa .env.
-      if (this.requestedFirebase && !this.ref) return;
+      if (this.requestedFirebase && this.businessSync && !this.ref) return;
 
-      if (this.ref) {
+      if (this.ref && this.businessSync) {
         const shopIds = new Set(
           pending.map((row) => row.shopId).filter(Boolean),
         );
@@ -205,18 +210,21 @@ export class Realtime extends EventEmitter {
 
       const ids = new Set(pending.map((row) => row.id));
 
-      await this.store.transact((state) => {
-        for (const row of state.outbox ?? []) {
-          if (ids.has(row.id)) {
-            row.published = true;
+      // A startup snapshot with no pending outbox needs no SQL write transaction.
+      if (ids.size) {
+        await this.store.transact((state) => {
+          for (const row of state.outbox ?? []) {
+            if (ids.has(row.id)) {
+              row.published = true;
+            }
           }
-        }
-      });
+        });
+      }
 
       this.needsSnapshot = false;
       this.lastPublished = state.revision;
 
-      this.lastError = null;
+      if (!this.requestedFirebase || this.ref) this.lastError = null;
     } catch (error) {
       this.lastError = "Đồng bộ đang lỗi; hệ thống sẽ thử lại.";
       console.error("Không đồng bộ được realtime:", error.message);

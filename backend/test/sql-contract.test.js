@@ -48,7 +48,7 @@ test("Persisted Vietnamese workflow and roles translate back without ambiguity",
 });
 
 test("Migration retains source tables and supports isolated shops", () => {
-  const executable = ddl.replace(/^\s*--.*$/gm, "");
+  const executable = ddl.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*--.*$/gm, "");
   assert.doesNotMatch(executable, /\b(?:DROP|TRUNCATE)\s+TABLE\s+\[dbo\]\./i);
   assert.doesNotMatch(executable, /\b(?:DELETE\s+FROM|UPDATE)\s+\[dbo\]\./i);
   assert.doesNotMatch(executable, /CONSTRAINT CK_GianHang_MotQuan CHECK/);
@@ -58,9 +58,9 @@ test("Migration retains source tables and supports isolated shops", () => {
   assert.match(executable, /trg_ChiTietDon_DungGianHang/);
   assert.match(executable, /sp_BaoCaoDoanhThuGianHang/);
   assert.match(executable, /sp_TonKhoCanNhap/);
-  assert.match(executable, /DROP TABLE IF EXISTS \[ungdung\]\.\[HoaDon\]/);
+  assert.doesNotMatch(executable, /\bDROP\s+TABLE\b/i);
   assert.match(
     executable,
-    /IF OBJECT_ID\(N'ungdung\.GianHang', N'U'\) IS NOT NULL[\s\S]*?RETURN;[\s\S]*?BEGIN TRY/,
+     /IF EXISTS\s*\([\s\S]*?sys\.tables[\s\S]*?THROW 51000[\s\S]*?BEGIN TRY/,
   );
 });

@@ -234,11 +234,11 @@ class Api {
 
   // Backend nhận thay đổi từ Firebase rồi báo cho ứng dụng qua SSE.
   // Mật khẩu SQL và Firebase Admin không được đưa vào ứng dụng Flutter.
-  Stream<int> events() async* {
+  Stream<int> events({String path = '/api/events'}) async* {
     final client = http.Client();
 
     try {
-      final request = http.Request('GET', Uri.parse('$base/api/events'));
+      final request = http.Request('GET', Uri.parse('$base$path'));
 
       request.headers.addAll(headers);
       final response = await client.send(request);

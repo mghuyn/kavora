@@ -26,6 +26,7 @@ import {
   publicShop,
   registerShop,
   updateShop,
+  shopImagePrefix,
 } from "./onboarding.js";
 import { stateForUser } from "./tenancy.js";
 import {
@@ -228,6 +229,14 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
         throw new AppError(401, "Phiên đăng nhập bị thu hồi.");
       }
 
+      // Check the shop on the same fresh snapshot used to authenticate the user.
+      // Logout must remain possible even if the shop has been suspended.
+      if (user.role !== "admin" && req.path !== "/auth/logout") {
+        const shop = state.shops.find((item) => item.id === user.shopId);
+        if (!shop?.active) {
+          throw new AppError(403, "Gian hàng không tồn tại hoặc đang bị khóa.");
+        }
+      }
       req.user = user;
       req.state = state;
       next();
@@ -258,14 +267,19 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
   app.get("/api/gateways/order/:orderId/current", async (req, res) => {
     res.json({ payment: await gateways.current(req.user, req.params.orderId) });
   });
-  mountChatRoutes(app, store, realtime);
+  mountChatRoutes(app, store, realtime, env);
   mountIntegrationRoutes(app, integrations, realtime);
   mountOperationsRoutes(app, store, realtime, integrations, env, fetcher);
   app.post("/api/uploads/images", async (req, res) => {
     const { scope, mimeType, data } = req.body ?? {};
-    if (!["product", "ingredient"].includes(scope))
+    if (!["product", "ingredient", "shop"].includes(scope))
       throw new AppError(422, "Loại ảnh không hợp lệ.");
-    requirePermission(req.user, scope === "ingredient" ? "stock" : "catalog");
+    if (scope === "shop") {
+      const shop = (await store.read()).shops.find(s => s.id === req.user.shopId);
+      if (!shop?.active || shop.ownerId !== req.user.id) throw new AppError(403, "Chỉ chủ gian hàng được tải ảnh thương hiệu.");
+    } else {
+      requirePermission(req.user, scope === "ingredient" ? "stock" : "catalog");
+    }
 
     const extensions = {
       "image/jpeg": "jpg",
@@ -298,22 +312,24 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
       throw new AppError(422, "Nội dung tệp không phải ảnh hợp lệ.");
 
     await mkdir(uploadDir, { recursive: true });
-    const fileName = `${randomUUID()}.${extension}`;
+    const fileName = `${scope === "shop" ? shopImagePrefix(req.user.shopId) : ""}${randomUUID()}.${extension}`;
     await writeFile(resolve(uploadDir, fileName), bytes, { flag: "wx" });
     res.status(201).json({ path: `/media/${fileName}` });
   });
   app.post("/api/shops/current", async (req, res) => {
     const shop = await updateShop(store, req.user, req.body);
-    realtime.notify((await store.read()).revision, shop.id);
+    const updatedState = await store.read();
+    const current = updatedState.shops.find(item => item.id === shop.id);
+    realtime.notify(updatedState.revision, shop.id);
     res.json({
       shop,
       // Nếu chủ quán vừa đổi mật khẩu, token cũ đã bị thu hồi.
       // Trả token mới để thiết bị không bị văng khỏi gian hàng.
-      shopToken: signShopToken(shop, secret),
+      shopToken: signShopToken(current, secret),
     });
   });
   app.get("/api/bootstrap", async (req, res) => {
-    const s = await store.read();
+    const s = req.state;
     if (req.user.role === "admin") {
       res.json({
         systemAdmin: true,
@@ -349,7 +365,7 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
   // Trang này chỉ tổng hợp tình trạng hệ thống; không trả về dữ liệu bán hàng.
   app.get("/api/admin/overview", async (req, res) => {
     requirePermission(req.user, "system_admin");
-    const s = await store.read();
+    const s = req.state;
     res.json({
       storage: env.STORAGE ?? "demo",
       realtime: {
@@ -409,7 +425,7 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
   });
   app.get("/api/database-review", async (req, res) => {
     requirePermission(req.user, "report");
-    const state = await store.read();
+    const state = req.state;
     const shop = state.shops.find((item) => item.id === req.user.shopId);
     if (shop?.id !== "gian-hang") {
       res.json({ available: false, issues: [], invoices: [] });
@@ -426,20 +442,6 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
       s.users.find((u) => u.id === req.user.id).tokenVersion++;
     });
     res.json({ ok: true });
-  });
-  app.use("/api", async (req, _res, next) => {
-    try {
-      if (req.user.role !== "admin") {
-        const state = await store.read();
-        const shop = state.shops.find((item) => item.id === req.user.shopId);
-        if (!shop?.active) {
-          throw new AppError(403, "Gian hàng không tồn tại hoặc đang bị khóa.");
-        }
-      }
-      next();
-    } catch (e) {
-      next(e);
-    }
   });
   app.post("/api/commands/:command", async (req, res) => {
     // Chế độ nhận tiền thật chỉ cho phép webhook đã xác thực đóng hóa đơn chuyển khoản.
@@ -486,7 +488,7 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
     }).format(new Date());
     res.json(
       report(
-        stateForUser(await store.read(), req.user),
+        stateForUser(req.state, req.user),
         String(req.query.from ?? today),
         String(req.query.to ?? today),
       ).invoices,
@@ -496,7 +498,7 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
     requirePermission(req.user, "report");
     res.json(
       report(
-        stateForUser(await store.read(), req.user),
+        stateForUser(req.state, req.user),
         String(req.query.from ?? ""),
         String(req.query.to ?? ""),
       ),
@@ -512,7 +514,7 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
     }).format(new Date());
     res.json(
       cashbook(
-        stateForUser(await store.read(), req.user),
+        stateForUser(req.state, req.user),
         String(req.query.from ?? today),
         String(req.query.to ?? today),
       ),
@@ -526,7 +528,7 @@ export function createApp(store, realtime, env = process.env, fetcher = fetch) {
         "Gian hàng này chưa được cấu hình tài khoản nhận tiền.",
       );
     }
-    const s = stateForUser(await store.read(), req.user);
+    const s = stateForUser(req.state, req.user);
     const o = s.orders.find(
       (x) => x.id === req.params.orderId && x.status === "active",
     );
